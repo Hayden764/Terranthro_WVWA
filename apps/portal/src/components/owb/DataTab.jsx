@@ -200,7 +200,7 @@ function ReleaseView({ release }) {
           All {n(s.blocks)} blocks with their attributes (CSV)
         </a>
         <p style={{ ...small, margin: '6px 0 0' }}>
-          One row per block: acreage, county, AVAs, status, size class, terrain, soils, bedrock and imagery
+          One row per block: acreage, county, AVAs, status, size class, terrain, soils, bedrock, climate (1991–2020 normals) and imagery
           observations. Need the boundaries in GIS? Ask for the GeoPackage.
         </p>
       </div>

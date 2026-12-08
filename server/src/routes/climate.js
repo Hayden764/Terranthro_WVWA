@@ -83,7 +83,7 @@ const round = (v, d = 1) => (v == null || Number.isNaN(v) ? null : Number(v.toFi
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 // Winkler region classes as extended by Jones et al. (2010), °F growing degree days
-function winklerRegion(gdd) {
+export function winklerRegion(gdd) {
   if (gdd == null) return null;
   if (gdd < 1500) return 'Too cool';
   if (gdd <= 2000) return 'Region Ia';

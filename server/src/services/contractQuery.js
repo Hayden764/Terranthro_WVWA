@@ -70,6 +70,11 @@ export const DIMENSIONS = {
   soil_drainage:     { label: 'Soil drainage', group: 'Site', sql: `COALESCE(rb.soil_drainage, 'Unknown')` },
   rock_type:         { label: 'Bedrock', group: 'Site', sql: `COALESCE(rb.rock_type, 'Unknown')` },
   geology_formation: { label: 'Geologic formation', group: 'Site', sql: `COALESCE(rb.geology_formation, 'Unknown')` },
+  winkler_region:    { label: 'Winkler region (1991–2020)', group: 'Climate', sql: `COALESCE(rb.winkler_region, 'Unknown')`,
+                       order: ['Too cool', 'Region Ia', 'Region Ib', 'Region II', 'Region III', 'Region IV', 'Region V', 'Too hot', 'Unknown'] },
+  gdd_band:          { label: 'Growing degree days (250 °F bands)', group: 'Climate', numericOrder: true,
+                       sql: `CASE WHEN rb.gdd_normal_f IS NULL THEN 'Unknown'
+                             ELSE (floor(rb.gdd_normal_f / 250) * 250)::int || '–' || ((floor(rb.gdd_normal_f / 250) + 1) * 250)::int END` },
   variety:           { label: 'Variety', group: 'Planting details', grower: true, sql: grower(`initcap(lower(trim(rb.variety)))`) },
   clone:             { label: 'Clone', group: 'Planting details', grower: true, sql: grower(`trim(rb.clone)`) },
   rootstock:         { label: 'Rootstock', group: 'Planting details', grower: true, sql: grower(`trim(rb.rootstock)`) },
@@ -86,6 +91,8 @@ export const RANGES = {
   acres:          { label: 'Block acres', sql: 'rb.acres' },
   elevation_ft:   { label: 'Elevation (ft)', sql: 'rb.elevation_mean_ft' },
   slope_deg:      { label: 'Slope (°)', sql: 'rb.slope_mean_deg' },
+  gdd_f:          { label: 'Growing degree days (°F, 1991–2020)', sql: 'rb.gdd_normal_f' },
+  gs_precip_in:   { label: 'Apr–Oct precipitation (in, 1991–2020)', sql: 'rb.gs_precip_normal_in' },
   year_planted:   { label: 'Year planted', sql: 'rb.year_planted', grower: true },
   vines_per_acre: { label: 'Vines per acre', sql: 'rb.vines_per_acre', grower: true },
 };
@@ -194,7 +201,8 @@ export async function runQuery(db, releaseId, spec) {
     const { rows } = await db.query(
       `SELECT rb.block_id, rb.vineyard_name, rb.block_name, rb.acres::float AS acres, rb.county_name,
               rb.ava_names, rb.block_status, rb.size_class, rb.elevation_mean_ft::float AS elevation_mean_ft,
-              rb.slope_mean_deg::float AS slope_mean_deg, rb.soil_series, rb.rock_type, rb.grower_data,
+              rb.slope_mean_deg::float AS slope_mean_deg, rb.soil_series, rb.rock_type,
+              rb.gdd_normal_f, rb.winkler_region, rb.gs_precip_normal_in::float AS gs_precip_normal_in, rb.grower_data,
               rb.variety, rb.clone, rb.rootstock, rb.year_planted, rb.trellis, rb.fruit_sold_to
        FROM contract_release_blocks rb WHERE ${where}
        ORDER BY rb.vineyard_name NULLS LAST, rb.acres DESC
@@ -316,6 +324,8 @@ const BLOCK_CSV = [
   ['size_class', 'size_class'], ['elevation_mean_ft', 'elevation_mean_ft'],
   ['slope_mean_deg', 'slope_mean_deg'], ['aspect_dominant_deg', 'aspect_dominant_deg'],
   ['soil_series', 'soil_series'], ['soil_class', 'soil_class'], ['rock_type', 'rock_type'],
+  ['gdd_normal_f', 'gdd_normal_f'], ['winkler_region', 'winkler_region'],
+  ['gs_precip_normal_in', 'growing_season_precip_normal_in'],
   ['grower_data', 'planting_details_available'], ['variety', 'variety'], ['clone', 'clone'],
   ['rootstock', 'rootstock'], ['year_planted', 'year_planted'], ['spacing', 'spacing'],
   ['vines_per_acre', 'vines_per_acre'], ['vines', 'vines'], ['trellis', 'trellis'],

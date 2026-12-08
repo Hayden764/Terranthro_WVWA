@@ -18,7 +18,7 @@
  *   AVA totals      a block counts toward every AVA it falls in, so nested
  *                   AVAs overlap their parents and do not sum to the total
  */
-import { buildVintages } from '../routes/climate.js';
+import { buildVintages, winklerRegion } from '../routes/climate.js';
 
 // Columns copied into contract_release_blocks (all but release_id).
 const SNAPSHOT_COLUMNS = [
@@ -37,7 +37,11 @@ const GROWER_FIELDS = [
   ['vines_per_acre', 'vines_per_acre'], ['vines', 'vines'], ['trellis', 'trellis'],
   ['fruit_sold_to', 'fruit_sold_to'], ['grower_notes', 'notes'],
 ];
-const CARRIED_COLUMNS = [...SNAPSHOT_COLUMNS, 'organization_id', 'grower_supplied', 'grower_data', ...GROWER_FIELDS.map(([c]) => c)];
+// Climate (migration 040): filled after the copy by addReleaseClimate().
+const CLIMATE_COLUMNS = [
+  'gdd_normal_f', 'winkler_region', 'gs_temp_normal_f', 'gs_precip_normal_in', 'annual_precip_normal_in',
+];
+const CARRIED_COLUMNS = [...SNAPSHOT_COLUMNS, ...CLIMATE_COLUMNS, 'organization_id', 'grower_supplied', 'grower_data', ...GROWER_FIELDS.map(([c]) => c)];
 
 // Size classes in display order (keep in step with owb_size_class()).
 const SIZE_ORDER = ['Under 2 ac', '2–5 ac', '5–10 ac', '10–25 ac', '25–50 ac', '50+ ac'];
@@ -129,6 +133,9 @@ export async function buildRelease(db, { contractId, milestoneId, label, scopeAv
      WHERE rb.release_id = $1 AND b.id = rb.block_id`,
     [release.id]
   );
+  // 4. Climate for every block that has none yet (new blocks; carried blocks from older releases).
+  await addReleaseClimate(db, release.id);
+
   // Carried blocks no longer in the live data keep grower-supplied fields only while still shared.
   await db.query(
     `UPDATE contract_release_blocks rb
@@ -149,6 +156,54 @@ export async function buildRelease(db, { contractId, milestoneId, label, scopeAv
     [release.id]
   );
   return built;
+}
+
+/**
+ * Fill the climate columns of a release's blocks from their vineyard's PRISM
+ * 800 m monthly series (climate_monthly, entity_type 'vineyard'): the 1991–2020
+ * normal GDD, Winkler region, April–October temperature and precipitation, and
+ * annual precipitation. Blocks that already have climate are left alone, so a
+ * release's values never change once written. Returns the number filled.
+ */
+export async function addReleaseClimate(db, releaseId) {
+  const { rows } = await db.query(
+    `SELECT cm.entity_key AS vineyard_id, cm.year, cm.month, cm.tmean_c, cm.tmin_c, cm.tmax_c, cm.ppt_mm
+     FROM climate_monthly cm
+     WHERE cm.entity_type = 'vineyard'
+       AND cm.entity_key IN (SELECT DISTINCT rb.vineyard_id::text FROM contract_release_blocks rb
+                             WHERE rb.release_id = $1 AND rb.gdd_normal_f IS NULL AND rb.vineyard_id IS NOT NULL)`,
+    [releaseId]
+  );
+  const byVineyard = new Map();
+  for (const r of rows) {
+    if (!byVineyard.has(r.vineyard_id)) byVineyard.set(r.vineyard_id, []);
+    byVineyard.get(r.vineyard_id).push(r);
+  }
+
+  const ids = [], gdd = [], region = [], temp = [], gsPpt = [], annualPpt = [];
+  for (const [id, series] of byVineyard) {
+    const n = buildVintages(series).baselines.normal;
+    if (n?.gdd == null) continue;
+    const annual = n.monthly.every((m) => m.ppt != null) ? n.monthly.reduce((a, m) => a + m.ppt, 0) : null;
+    ids.push(Number(id));
+    gdd.push(Math.round(n.gdd));
+    region.push(winklerRegion(n.gdd));
+    temp.push(n.seasons.growing?.tmean ?? null);
+    gsPpt.push(n.seasons.growing?.ppt ?? null);
+    annualPpt.push(annual == null ? null : Number(annual.toFixed(2)));
+  }
+  if (!ids.length) return 0;
+
+  const { rowCount } = await db.query(
+    `UPDATE contract_release_blocks rb
+     SET gdd_normal_f = c.gdd, winkler_region = c.region, gs_temp_normal_f = c.temp,
+         gs_precip_normal_in = c.gs_ppt, annual_precip_normal_in = c.annual_ppt
+     FROM unnest($2::int[], $3::int[], $4::text[], $5::real[], $6::real[], $7::real[])
+          AS c(vineyard_id, gdd, region, temp, gs_ppt, annual_ppt)
+     WHERE rb.release_id = $1 AND rb.vineyard_id = c.vineyard_id AND rb.gdd_normal_f IS NULL`,
+    [releaseId, ids, gdd, region, temp, gsPpt, annualPpt]
+  );
+  return rowCount;
 }
 
 /** Releases for a contract, newest first. `publishedOnly` for the client. */
@@ -329,6 +384,9 @@ const BLOCK_CSV_COLUMNS = [
   ['soil_class', 'soil_class'], ['soil_drainage', 'soil_drainage'],
   ['available_water_cm', 'available_water_cm'], ['geology_formation', 'geology_formation'],
   ['rock_type', 'rock_type'],
+  ['gdd_normal_f', 'gdd_normal_f'], ['winkler_region', 'winkler_region'],
+  ['gs_temp_normal_f', 'growing_season_temp_normal_f'], ['gs_precip_normal_in', 'growing_season_precip_normal_in'],
+  ['annual_precip_normal_in', 'annual_precip_normal_in'],
   ['grower_data', 'planting_details_available'], ['variety', 'variety'], ['clone', 'clone'],
   ['rootstock', 'rootstock'], ['year_planted', 'year_planted'], ['rows', 'rows'],
   ['spacing', 'spacing'], ['vines_per_acre', 'vines_per_acre'], ['vines', 'vines'],

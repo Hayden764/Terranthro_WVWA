@@ -150,6 +150,20 @@ export default function AdminDashboard() {
         >
           ⊞ Block Manager
         </Link>
+        {/* Naming status — every vineyard: named / no org / unnamed */}
+        <Link
+          to="/admin/naming"
+          style={{
+            padding: '7px 18px', borderRadius: 6,
+            background: alpha(TOKENS.vividGreen, 0.12),
+            color: TOKENS.vividGreen,
+            fontSize: 'var(--type-mono-size)', fontWeight: 600,
+            textDecoration: 'none',
+            border: `1px solid ${alpha(TOKENS.vividGreen, 0.25)}`,
+          }}
+        >
+          ◐ Naming Status
+        </Link>
         {/* OWB contract — milestones, invoices and updates shown in the OWB Portal */}
         <Link
           to="/admin/contracts"

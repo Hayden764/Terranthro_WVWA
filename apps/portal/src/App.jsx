@@ -26,6 +26,7 @@ import AdminVineyardBlockDetail from './pages/admin/AdminVineyardBlockDetail';
 import AdminBulkBlockImport from './pages/admin/AdminBulkBlockImport';
 import AdminAccountIntel from './pages/admin/AdminAccountIntel';
 import AdminContract from './pages/admin/AdminContract';
+import AdminNamingStatus from './pages/admin/AdminNamingStatus';
 
 // OWB Portal — the Oregon Wine Board's shared login for contract progress + data
 import OwbLogin from './pages/owb/OwbLogin';
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/admin/intel" element={<AdminAccountIntel />} />
         <Route path="/admin/contracts" element={<AdminContract />} />
+        <Route path="/admin/naming" element={<AdminNamingStatus />} />
         <Route path="/admin/requests/:id" element={<AdminRequestDetail />} />
         {/* Parcel editor — admin-only, full-screen */}
         <Route path="/admin/editor" element={<EditorPage />} />

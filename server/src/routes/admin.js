@@ -1289,6 +1289,59 @@ router.get('/history/:entityType/:entityId', async (req, res) => {
 // ─── Admin vineyard block management ────────────────────────────
 
 /**
+ * GET /api/admin/naming-status
+ * Every vineyard with a footprint, as GeoJSON, sorted into three naming states:
+ *   named     has a name and an org (winery link or vineyard_org text)
+ *   no_org    has a name, no org yet
+ *   unnamed   no name
+ * Feature properties: id, name, org, status, polygons (vineyard_blocks rows),
+ * acres, ava, source (source_dataset), load_tag (staging load it came from).
+ * Read live from the database, so loads and renames show on refresh.
+ */
+router.get('/naming-status', async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `WITH b AS (
+         SELECT vineyard_id, COUNT(*)::int AS n FROM vineyard_blocks GROUP BY vineyard_id
+       ), l AS (
+         SELECT DISTINCT ON (m.db_id) m.db_id, s.load_tag
+         FROM staging_load_map m JOIN staging_loads s ON s.id = m.load_id
+         WHERE m.kind = 'vineyard'
+         ORDER BY m.db_id, s.loaded_at DESC
+       )
+       SELECT v.id,
+              NULLIF(TRIM(v.vineyard_name), '')                          AS name,
+              COALESCE(w.title, NULLIF(TRIM(v.vineyard_org), ''))        AS org,
+              CASE
+                WHEN NULLIF(TRIM(v.vineyard_name), '') IS NULL THEN 'unnamed'
+                WHEN v.winery_id IS NULL
+                     AND COALESCE(LOWER(TRIM(v.vineyard_org)), '') IN ('', 'unknown', '??', '?')
+                  THEN 'no_org'
+                ELSE 'named'
+              END                                                        AS status,
+              COALESCE(b.n, 0)                                           AS polygons,
+              ROUND(COALESCE(v.acres, 0)::numeric, 1)::float             AS acres,
+              v.ava_name                                                 AS ava,
+              v.source_dataset                                           AS source,
+              l.load_tag,
+              ST_AsGeoJSON(ST_SimplifyPreserveTopology(v.geometry, 0.00001), 6)::json AS geometry
+       FROM vineyards v
+       LEFT JOIN wineries w ON w.id = v.winery_id
+       LEFT JOIN b ON b.vineyard_id = v.id
+       LEFT JOIN l ON l.db_id = v.id
+       WHERE v.geometry IS NOT NULL`
+    );
+    res.json({
+      type: 'FeatureCollection',
+      features: rows.map(({ geometry, ...properties }) => ({ type: 'Feature', id: properties.id, geometry, properties })),
+    });
+  } catch (err) {
+    console.error('Admin naming status error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+/**
  * GET /api/admin/vineyards
  * Returns vineyards (one row per vineyard entity post-018) with block counts.
  * parcel_id is kept as the response key for the detail-page entry point \u2014

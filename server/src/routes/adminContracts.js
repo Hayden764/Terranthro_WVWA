@@ -4,6 +4,8 @@
  *
  * GET    /                                    — contracts with their client
  * GET    /:id                                 — timeline + the client's login
+ * POST   /:id/preview                         — read-only session for /owb as this contract's client (1 h)
+ * DELETE /preview                             — end it
  * PATCH  /milestones/:mid                     — { status?, invoice_sent_on?, invoice_paid_on? }
  *
  * GET    /:id/releases                        — releases (drafts too) + the live OWB dataset by AVA
@@ -17,6 +19,9 @@
 import express from 'express';
 import { pool } from '../db/pool.js';
 import { requireAdminAuth } from '../middleware/adminAuth.js';
+import {
+  CLIENT_PREVIEW_COOKIE, clientPreviewCookieOptions, signClientPreviewToken,
+} from '../middleware/clientAuth.js';
 import { loadContractTimeline } from '../services/contractTimeline.js';
 import { sendCsv } from './client.js';
 import {
@@ -76,6 +81,24 @@ router.get('/:id(\\d+)', handle(async (req, res) => {
   );
   res.json({ ...timeline, client });
 }));
+
+// ─── Preview the client's portal ─────────────────────────────────
+
+router.post('/:id(\\d+)/preview', handle(async (req, res) => {
+  const { rows: [c] } = await pool.query(
+    `SELECT client_account_id FROM contracts WHERE id = $1`, [intParam(req.params.id)]
+  );
+  if (!c) return res.status(404).json({ error: 'Contract not found' });
+  res.cookie(CLIENT_PREVIEW_COOKIE,
+    signClientPreviewToken(c.client_account_id, req.adminAccount.adminId), clientPreviewCookieOptions());
+  res.json({ success: true });
+}));
+
+router.delete('/preview', (_req, res) => {
+  const { maxAge, ...opts } = clientPreviewCookieOptions();
+  res.clearCookie(CLIENT_PREVIEW_COOKIE, opts);
+  res.json({ success: true });
+});
 
 // ─── Milestones ──────────────────────────────────────────────────
 

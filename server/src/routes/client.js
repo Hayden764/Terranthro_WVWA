@@ -3,7 +3,7 @@
  * contract's progress and pull data for its reports.
  *
  * POST /api/client/login          — { username, password } → sets client_token cookie
- * POST /api/client/logout
+ * POST /api/client/logout         — also ends an admin preview
  * GET  /api/client/me             — current client + whether the password must change
  * POST /api/client/set-password   — { currentPassword, password }
  * GET  /api/client/contracts      — the client's contracts
@@ -21,7 +21,7 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { pool } from '../db/pool.js';
 import {
-  CLIENT_COOKIE, clientCookieOptions, requireClientAuth, signClientToken,
+  CLIENT_COOKIE, CLIENT_PREVIEW_COOKIE, clientCookieOptions, requireClientAuth, signClientToken,
 } from '../middleware/clientAuth.js';
 import { loadContractTimeline } from '../services/contractTimeline.js';
 import { logAuthEvent } from '../services/authActivity.js';
@@ -82,6 +82,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 router.post('/logout', (_req, res) => {
   const { maxAge, ...opts } = clientCookieOptions();
   res.clearCookie(CLIENT_COOKIE, opts);
+  res.clearCookie(CLIENT_PREVIEW_COOKIE, opts);
   res.json({ success: true });
 });
 
@@ -97,6 +98,8 @@ router.get('/me', async (req, res) => {
       [req.clientAccount.clientId]
     );
     if (!me) return res.status(401).json({ error: 'Account not found' });
+    // An admin preview never prompts for the client's password change.
+    if (req.clientAccount.preview) return res.json({ ...me, password_must_change: false, preview: true });
     res.json(me);
   } catch (err) {
     console.error('Client /me error:', err);

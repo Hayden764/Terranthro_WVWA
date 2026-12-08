@@ -15,6 +15,7 @@ const TABS = [
  * OWB Portal — the Oregon Wine Board's view of the statewide mapping contract.
  * /owb/timeline  progress, payment schedule, invoices
  * /owb/data      delivered data and report stats
+ * An admin can open it read-only from the admin Contracts page ("View as OWB").
  */
 export default function OwbPortal() {
   const navigate = useNavigate();
@@ -43,6 +44,12 @@ export default function OwbPortal() {
     navigate('/owb', { replace: true });
   }
 
+  // Admin preview (from the admin Contracts page): read-only, ends back in admin.
+  async function endPreview() {
+    await apiJson('/api/admin/contracts/preview', { method: 'DELETE' }).catch(() => {});
+    navigate('/admin/contracts');
+  }
+
   if (!TABS.some((t) => t.key === tab)) return null;
 
   return (
@@ -57,13 +64,22 @@ export default function OwbPortal() {
               {me?.name || 'Oregon Wine Board'}
             </h1>
           </div>
-          <button onClick={signOut} className="tx-link" style={{
+          <button onClick={me?.preview ? endPreview : signOut} className="tx-link" style={{
             background: 'none', border: `1px solid ${alpha(TOKENS.ink, 0.2)}`, borderRadius: 6,
             padding: '6px 14px', fontSize: 'var(--type-body-size)', color: muted, cursor: 'pointer',
           }}>
-            Sign out
+            {me?.preview ? 'Back to admin' : 'Sign out'}
           </button>
         </header>
+
+        {me?.preview && (
+          <p style={{
+            border: `1px solid ${alpha(TOKENS.amber, 0.5)}`, background: alpha(TOKENS.amber, 0.08),
+            borderRadius: 8, padding: '10px 14px', margin: '0 0 20px', fontSize: 'var(--type-body-size)',
+          }}>
+            <strong>Admin preview.</strong> This is exactly what OWB sees. It's read-only and ends after an hour.
+          </p>
+        )}
 
         <nav style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${alpha(TOKENS.ink, 0.15)}`, marginBottom: 24 }}>
           {TABS.map((t) => (

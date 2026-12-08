@@ -32,7 +32,41 @@ export function clientCookieOptions() {
   };
 }
 
+/**
+ * Admin preview: a short-lived, read-only stand-in for a client session, so
+ * Terranthro can see the portal exactly as the client does without its
+ * password. Set by POST /api/admin/contracts/:id/preview; accepted for GET
+ * requests only, so it can't change the client's password or anything else.
+ */
+export const CLIENT_PREVIEW_COOKIE = 'client_preview_token';
+const PREVIEW_MAX_AGE_MS = 60 * 60 * 1000;
+
+export function signClientPreviewToken(clientId, adminId) {
+  return jwt.sign({ sub: clientId, admin: adminId, scope: 'client_preview' }, JWT_SECRET(), { expiresIn: '1h' });
+}
+
+export function clientPreviewCookieOptions() {
+  return { ...clientCookieOptions(), maxAge: PREVIEW_MAX_AGE_MS };
+}
+
+function previewAccount(req) {
+  const token = req.cookies?.[CLIENT_PREVIEW_COOKIE];
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, JWT_SECRET());
+    return payload.scope === 'client_preview' ? { clientId: payload.sub, preview: true } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function requireClientAuth(req, res, next) {
+  const preview = previewAccount(req);
+  if (preview) {
+    if (req.method !== 'GET') return res.status(403).json({ error: 'Preview is read-only' });
+    req.clientAccount = preview;
+    return next();
+  }
   const token = req.cookies?.[CLIENT_COOKIE];
   if (!token) return res.status(401).json({ error: 'Not authenticated' });
   try {

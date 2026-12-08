@@ -69,7 +69,21 @@ export default function AdminContract() {
             {client.last_login ? ` · last signed in ${new Date(client.last_login).toLocaleString()}` : ' · never signed in'}
           </p>
         </div>
-        <a href="/owb" target="_blank" rel="noreferrer" style={pillLink(TOKENS.success)}>View as OWB ↗</a>
+        <button
+          type="button"
+          title="Open the OWB Portal as OWB sees it (read-only, no password needed)"
+          onClick={async () => {
+            try {
+              await apiPost(`/api/admin/contracts/${contract.id}/preview`, {});
+              navigate('/owb/timeline');
+            } catch (err) {
+              alert(err.message);
+            }
+          }}
+          style={{ ...pillLink(TOKENS.success), cursor: 'pointer' }}
+        >
+          View as OWB
+        </button>
       </div>
 
       <h2 style={sectionTitle}>Schedule</h2>

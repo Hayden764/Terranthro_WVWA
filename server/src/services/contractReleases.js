@@ -354,24 +354,24 @@ export function toCsv(columns, rows) {
 export function statsTableCsv(stats, table) {
   switch (table) {
     case 'by-ava':
-      return toCsv([['name', 'AVA'], ['blocks', 'Blocks'], ['acres', 'Acres']], stats.by_ava);
+      return toCsv([['name', 'AVA'], ['blocks', 'Polygons'], ['acres', 'Acres']], stats.by_ava);
     case 'by-county':
-      return toCsv([['county', 'County'], ['fips', 'FIPS'], ['blocks', 'Blocks'], ['acres', 'Acres']], stats.by_county);
+      return toCsv([['county', 'County'], ['fips', 'FIPS'], ['blocks', 'Polygons'], ['acres', 'Acres']], stats.by_county);
     case 'by-size-class':
-      return toCsv([['size_class', 'Size class'], ['blocks', 'Blocks'], ['acres', 'Acres'],
-        ['headline_blocks', 'Blocks in headline figure']], stats.by_size_class);
+      return toCsv([['size_class', 'Size class'], ['blocks', 'Polygons'], ['acres', 'Acres'],
+        ['headline_blocks', 'Polygons in headline figure']], stats.by_size_class);
     case 'change':
       return toCsv([['from', 'From'], ['to', 'To'], ['planted_acres', 'Planted acres'],
-        ['planted_blocks', 'Planted blocks'], ['removed_acres', 'Removed acres'],
-        ['removed_blocks', 'Removed blocks'], ['net_acres', 'Net change (acres)']], stats.change.steps);
+        ['planted_blocks', 'Planted polygons'], ['removed_acres', 'Removed acres'],
+        ['removed_blocks', 'Removed polygons'], ['net_acres', 'Net change (acres)']], stats.change.steps);
     default:
       return null;
   }
 }
 
 const BLOCK_CSV_COLUMNS = [
-  ['block_id', 'block_id'], ['vineyard_id', 'vineyard_id'], ['vineyard_name', 'vineyard_name'],
-  ['block_name', 'block_name'], ['acres', 'acres'], ['planted_acres', 'planted_acres'],
+  ['block_id', 'polygon_id'], ['vineyard_id', 'vineyard_id'], ['vineyard_name', 'vineyard_name'],
+  ['block_name', 'grower_block_name'], ['acres', 'acres'], ['planted_acres', 'planted_acres'],
   ['county_name', 'county'], ['county_fips', 'county_fips'], ['ava_names', 'avas'],
   ['block_status', 'status'], ['imagery_year', 'imagery_year'], ['size_class', 'size_class'],
   ['under_2_acres', 'under_2_acres'], ['in_headline', 'in_headline_figure'],

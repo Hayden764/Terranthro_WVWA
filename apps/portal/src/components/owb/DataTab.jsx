@@ -152,15 +152,15 @@ function ReleaseView({ release }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, marginBottom: 6 }}>
         <Stat value={ac(s.headline_acres)} label="Vineyard acres (headline)" />
-        <Stat value={n(s.headline_blocks)} label="Blocks in headline" />
+        <Stat value={n(s.headline_blocks)} label="Polygons in headline" />
         <Stat value={n(s.vineyards)} label="Vineyards" />
         {s.planted_acres != null && <Stat value={ac(s.planted_acres)} label="Planted acres" />}
         <Stat value={ac(s.removed_acres)} label="Removed acres" />
       </div>
       <p style={{ ...small, margin: '0 0 18px', lineHeight: 1.5 }}>
-        Headline acres count standing blocks, excluding isolated blocks under 2 acres
-        ({n(s.small_isolated_blocks)} blocks, {ac(s.small_isolated_acres)} ac), per the contract's inclusion standard.
-        {s.needs_field > 0 && ` ${n(s.needs_field)} blocks are flagged for spring field verification.`}
+        Headline acres count standing polygons, excluding isolated polygons under 2 acres
+        ({n(s.small_isolated_blocks)} polygons, {ac(s.small_isolated_acres)} ac), per the contract's inclusion standard.
+        {s.needs_field > 0 && ` ${n(s.needs_field)} polygons are flagged for spring field verification.`}
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
@@ -168,19 +168,19 @@ function ReleaseView({ release }) {
           title="Acres by AVA"
           note="Nested AVAs are counted in their parent too, so these do not sum to the total."
           csvHref={csv('by-ava')}
-          columns={[['name', 'AVA'], ['blocks', 'Blocks', n], ['acres', 'Acres', ac]]}
+          columns={[['name', 'AVA'], ['blocks', 'Polygons', n], ['acres', 'Acres', ac]]}
           rows={stats.by_ava}
         />
         <TableCard
           title="Acres by county"
           csvHref={csv('by-county')}
-          columns={[['county', 'County'], ['blocks', 'Blocks', n], ['acres', 'Acres', ac]]}
+          columns={[['county', 'County'], ['blocks', 'Polygons', n], ['acres', 'Acres', ac]]}
           rows={stats.by_county}
         />
         <TableCard
-          title="Blocks by size"
+          title="Polygons by size"
           csvHref={csv('by-size-class')}
-          columns={[['size_class', 'Size class'], ['blocks', 'Blocks', n], ['acres', 'Acres', ac]]}
+          columns={[['size_class', 'Size class'], ['blocks', 'Polygons', n], ['acres', 'Acres', ac]]}
           rows={stats.by_size_class}
         />
         <TableCard
@@ -197,10 +197,10 @@ function ReleaseView({ release }) {
       <div style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${line}` }}>
         <strong style={{ display: 'block', marginBottom: 6 }}>Download the full dataset</strong>
         <a href={csv('blocks')} className="tx-link" style={{ color: TOKENS.interactive }}>
-          All {n(s.blocks)} blocks with their attributes (CSV)
+          All {n(s.blocks)} polygons with their attributes (CSV)
         </a>
         <p style={{ ...small, margin: '6px 0 0' }}>
-          One row per block: acreage, county, AVAs, status, size class, terrain, soils, bedrock, climate (1991–2020 normals) and imagery
+          One row per mapped polygon (a planted area outlined from aerial imagery, not a grower's management block): acreage, county, AVAs, status, size class, terrain, soils, bedrock, climate (1991–2020 normals) and imagery
           observations. Need the boundaries in GIS? Ask for the GeoPackage.
         </p>
       </div>

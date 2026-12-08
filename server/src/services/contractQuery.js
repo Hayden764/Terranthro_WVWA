@@ -57,9 +57,9 @@ export const DIMENSIONS = {
   ava:               { label: 'AVA', group: 'Location', special: 'ava' },
   county:            { label: 'County', group: 'Location', sql: `COALESCE(rb.county_name, 'Unknown')` },
   vineyard:          { label: 'Vineyard', group: 'Location', sql: `COALESCE(rb.vineyard_name, 'Unnamed')` },
-  size_class:        { label: 'Block size', group: 'Block', sql: `rb.size_class`, order: SIZE_ORDER },
-  status:            { label: 'Standing / removed', group: 'Block', sql: `rb.block_status` },
-  imagery_year:      { label: 'Imagery year', group: 'Block', sql: `COALESCE(rb.imagery_year::text, 'Unknown')` },
+  size_class:        { label: 'Polygon size', group: 'Polygon', sql: `rb.size_class`, order: SIZE_ORDER },
+  status:            { label: 'Standing / removed', group: 'Polygon', sql: `rb.block_status` },
+  imagery_year:      { label: 'Imagery year', group: 'Polygon', sql: `COALESCE(rb.imagery_year::text, 'Unknown')` },
   elevation_band:    { label: 'Elevation (250 ft bands)', group: 'Site', sql: ELEVATION_BAND, numericOrder: true },
   slope_band:        { label: 'Slope', group: 'Site', sql: SLOPE_BAND,
                        order: ['Flat (under 3°)', 'Gentle (3–8°)', 'Moderate (8–15°)', 'Steep (15–25°)', 'Very steep (25°+)', 'Unknown'] },
@@ -88,7 +88,7 @@ export const DIMENSIONS = {
 
 /** Numeric range filters. */
 export const RANGES = {
-  acres:          { label: 'Block acres', sql: 'rb.acres' },
+  acres:          { label: 'Polygon acres', sql: 'rb.acres' },
   elevation_ft:   { label: 'Elevation (ft)', sql: 'rb.elevation_mean_ft' },
   slope_deg:      { label: 'Slope (°)', sql: 'rb.slope_mean_deg' },
   gdd_f:          { label: 'Growing degree days (°F, 1991–2020)', sql: 'rb.gdd_normal_f' },
@@ -99,7 +99,7 @@ export const RANGES = {
 
 const POPULATIONS = {
   headline: { label: 'Headline acreage', sql: `rb.block_status = 'standing' AND rb.in_headline` },
-  standing: { label: 'All standing blocks', sql: `rb.block_status = 'standing'` },
+  standing: { label: 'All standing polygons', sql: `rb.block_status = 'standing'` },
   all:      { label: 'Everything, including removed', sql: 'TRUE' },
 };
 
@@ -319,7 +319,7 @@ export function summaryCsvColumns(spec) {
 
 
 const BLOCK_CSV = [
-  ['block_id', 'block_id'], ['vineyard_name', 'vineyard_name'], ['block_name', 'block_name'],
+  ['block_id', 'polygon_id'], ['vineyard_name', 'vineyard_name'], ['block_name', 'grower_block_name'],
   ['acres', 'acres'], ['county_name', 'county'], ['ava_names', 'avas'], ['block_status', 'status'],
   ['size_class', 'size_class'], ['elevation_mean_ft', 'elevation_mean_ft'],
   ['slope_mean_deg', 'slope_mean_deg'], ['aspect_dominant_deg', 'aspect_dominant_deg'],
@@ -346,7 +346,7 @@ export async function handleQuery(db, releaseId, req, res, sendCsv) {
   if (req.query.format === 'csv') {
     if (spec.mode === 'blocks') {
       const rows = await queryBlockRows(db, releaseId, spec);
-      return sendCsv(res, `owb-query-blocks-${releaseId}.csv`, toCsv(BLOCK_CSV, rows));
+      return sendCsv(res, `owb-query-polygons-${releaseId}.csv`, toCsv(BLOCK_CSV, rows));
     }
     const result = await runQuery(db, releaseId, spec);
     return sendCsv(res, `owb-query-${releaseId}.csv`, toCsv(summaryCsvColumns(spec), result.rows));

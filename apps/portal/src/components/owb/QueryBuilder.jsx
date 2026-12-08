@@ -19,7 +19,7 @@ const PRESETS = [
   { label: 'Variety by AVA', spec: { group_by: ['ava', 'variety'] } },
   { label: 'Elevation profile', spec: { group_by: ['elevation_band'] } },
   { label: 'Soils by AVA', spec: { group_by: ['ava', 'soil_class'] } },
-  { label: 'Block sizes by county', spec: { group_by: ['county', 'size_class'] } },
+  { label: 'Polygon sizes by county', spec: { group_by: ['county', 'size_class'] } },
 ];
 
 const small = { fontSize: 'var(--type-mono-size)', color: muted };
@@ -110,7 +110,7 @@ export default function QueryBuilder({ releaseId, initialSpec, onSpecChange }) {
         <Control label="Show">
           <select value={spec.mode} onChange={(e) => update({ mode: e.target.value })} style={select}>
             <option value="summary">Summary table</option>
-            <option value="blocks">List of blocks</option>
+            <option value="blocks">List of polygons</option>
           </select>
         </Control>
       </div>
@@ -136,7 +136,7 @@ export default function QueryBuilder({ releaseId, initialSpec, onSpecChange }) {
 
       <div style={{ display: 'flex', gap: 16, marginTop: 14, flexWrap: 'wrap' }}>
         <a href={csvHref} className="tx-link" style={{ ...small, color: TOKENS.interactive }}>
-          Download CSV{spec.mode === 'blocks' ? ' (all matching blocks)' : ''}
+          Download CSV{spec.mode === 'blocks' ? ' (all matching polygons)' : ''}
         </a>
         <button onClick={copyLink} className="tx-link" style={{ ...linkBtn, ...small, color: TOKENS.interactive }}>
           {copied ? 'Link copied' : 'Copy link to this query'}
@@ -155,11 +155,11 @@ function Result({ result, dims, usesGrower, loading }) {
     <div style={{ opacity: loading ? 0.55 : 1, transition: 'opacity 0.15s' }}>
       <p style={{ margin: '0 0 6px', fontSize: 'var(--type-body-size)' }}>
         <strong style={{ fontSize: 20 }}>{acresFmt.format(totals.acres)} acres</strong>{' '}
-        in {intFmt.format(totals.blocks)} blocks across {intFmt.format(totals.vineyards)} vineyards.
+        in {intFmt.format(totals.blocks)} polygons across {intFmt.format(totals.vineyards)} vineyards.
       </p>
       <p style={{ ...small, margin: '0 0 12px' }}>
         Planting details (variety, clone, rootstock, planting year…) are on file for {acresFmt.format(totals.grower_acres)} of these acres ({growerShare}).
-        {usesGrower && ' Blocks without them show as "Not reported" (nothing on file yet) or "Not shared" (details the grower entered and has not yet agreed to share).'}
+        {usesGrower && ' Polygons without them show as "Not reported" (nothing on file yet) or "Not shared" (details the grower entered and has not yet agreed to share).'}
         {result.overlapping && ' Grouping by AVA counts nested AVAs inside their parent too, so rows overlap.'}
       </p>
 
@@ -178,7 +178,7 @@ function SummaryTable({ rows, spec, dims, truncated }) {
         <thead>
           <tr>
             {spec.group_by.map((g) => <th key={g} style={th}>{dims[g].label}</th>)}
-            <th style={{ ...th, ...right }}>Blocks</th>
+            <th style={{ ...th, ...right }}>Polygons</th>
             <th style={{ ...th, ...right }}>Vineyards</th>
             <th style={{ ...th, ...right, minWidth: 150 }}>Acres</th>
             <th style={{ ...th, ...right }}>Planting details</th>
@@ -218,7 +218,7 @@ function BlockTable({ rows, truncated, total }) {
       <table style={table}>
         <thead>
           <tr>
-            {['Vineyard', 'Block', 'Acres', 'County', 'AVAs', 'Elev. (ft)', 'Soil series', 'Variety', 'Clone', 'Planted'].map((h, i) => (
+            {['Vineyard', 'Grower block', 'Acres', 'County', 'AVAs', 'Elev. (ft)', 'Soil series', 'Variety', 'Clone', 'Planted'].map((h, i) => (
               <th key={h} style={{ ...th, ...([2, 5, 9].includes(i) ? right : {}) }}>{h}</th>
             ))}
           </tr>
@@ -241,7 +241,7 @@ function BlockTable({ rows, truncated, total }) {
         </tbody>
       </table>
       {truncated && (
-        <p style={small}>Showing {intFmt.format(rows.length)} of {intFmt.format(total)} blocks — the CSV has all of them, with every attribute.</p>
+        <p style={small}>Showing {intFmt.format(rows.length)} of {intFmt.format(total)} polygons — the CSV has all of them, with every attribute.</p>
       )}
     </div>
   );

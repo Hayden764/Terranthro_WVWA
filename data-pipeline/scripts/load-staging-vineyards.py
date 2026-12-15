@@ -32,6 +32,15 @@ What gets loaded
     layer (compute-block-parcels.py).
   • Every staging site, block and org is recorded in staging_load_map against
     the row it became, under one staging_loads row (--tag).
+  • Sites and blocks an earlier load already put in the database (staging_load_map)
+    are compared, not loaded again: a name or org typed since is written to that
+    vineyard, a new block on the site is added to it, and a loaded block now on
+    another site moves to that site's vineyard (merges). A vineyard an earlier
+    load made that is left with no blocks is deleted. Sites with no change are
+    skipped. On --commit the values these changes replace are written to
+    backups/<tag>-before.json.
+  • Southern Oregon sites (source_note southern-oregon-grouping) get
+    source_dataset --so-source-dataset and parcel links from --so-parcels.
 
 Modes
   (default)    checks only: reads the database, writes nothing
@@ -67,6 +76,15 @@ import pyogrio
 HERE = Path(__file__).resolve().parent
 EQUAL_AREA = 5070
 DB_OVERLAP_LIMIT = 0.10
+SO_TAG = "southern-oregon-grouping"
+SO_RELEASE = {
+    "name": "or-county-taxlots-2026-12",
+    "provider": "Jackson, Josephine and Douglas county assessor taxlot services "
+                "(data/southern-oregon/southern-oregon-parcels.gpkg)",
+    "data_through": "2026-12-08",
+    "notes": "Read from the county ArcGIS services by build-southern-oregon-parcels.py; only taxlots near traced polygons.",
+}
+SO_COUNTY_FIPS = {"DOUGLAS": "019", "JACKSON": "029", "JOSEPHINE": "033"}
 RELATIONSHIPS = {"estate", "independent", "parent_company", "leased", "other"}
 ATTACH_MAX_M = 1000   # a same-named database vineyard further away than this is a different place
 LOADABLE = {"named", "owner_only", "unknown", "follow_up", "road_check"}
@@ -138,6 +156,17 @@ def plan(sites, blocks, orgs, db, include_todo, attach, allow_db_overlap):
     blocks["geometry"] = blocks.make_valid()
     blocks = blocks[blocks.geom_type.isin(["Polygon", "MultiPolygon", "GeometryCollection"])]
     blocks["geometry"] = blocks.geometry.apply(polygons_only)
+    blocks["db_block"] = blocks.fid.map(db["block_map"])          # set when an earlier load put it in the database
+    blocks["db_vineyard"] = blocks.db_block.map(db["block_vineyard"])
+    for f in sorted(set(db["block_map"]) - set(blocks.fid)):
+        problem("warning", "loaded_block_not_in_staging", f"block {f}",
+                f"Loaded as database block {db['block_map'][f]} but no longer in the staging file; left in the database")
+    gone = blocks.db_block.notna() & blocks.db_vineyard.isna()
+    for f in blocks.fid[gone]:
+        problem("error", "loaded_block_missing_in_db", f"block {f}",
+                f"Database block {int(blocks.db_block[f])} from an earlier load no longer exists")
+    blocks = blocks[~gone]
+    unchanged = 0
 
     # which sites load
     site_rows, keep_sites = [], set()
@@ -193,8 +222,33 @@ def plan(sites, blocks, orgs, db, include_todo, attach, allow_db_overlap):
         name_source = NAME_SOURCE.get(src) if name and conf in ("high", "medium") else None
         if name and src and conf in ("high", "medium") and not name_source:
             problem("warning", "source_not_mapped", f"site {vid}", f"Source {src!r} has no database equivalent")
-        target = None
-        if attach and name:
+        target, existing = None, db["vineyard_map"].get(vid)
+        if existing is not None and existing not in db["vineyard_names"]:
+            problem("error", "loaded_vineyard_missing", f"site {vid}",
+                    f"Database vineyard {existing} from an earlier load no longer exists")
+            continue
+        if existing is not None:
+            new_blocks = int(b.db_block.isna().sum())
+            moves = int((b.db_block.notna() & (b.db_vineyard != existing)).sum())
+            old_name = text(db["vineyard_names"][existing])
+            old_org = db["vineyard_orgs"].get(existing)
+            new_name = name if name and (old_name or "").lower() != name.lower() else None
+            if name and old_name and new_name:
+                problem("warning", "rename", f"site {vid}", f"Database vineyard {existing}: {old_name!r} → {name!r}")
+            site_org = None
+            if org_key and org_key.startswith("db-"):
+                site_org = int(org_key[3:])
+            elif org_key:
+                site_org = db["org_map"].get(org_key) or db["orgs_by_name"].get((text(orgs.loc[org_key, "name"]) or "").lower())
+            site_org = db["merges"].get(site_org, site_org) if site_org else None
+            org_change = bool(org_key) and (site_org is None or site_org != old_org)
+            if org_change and old_org:
+                problem("warning", "org_replaced", f"site {vid}",
+                        f"Database vineyard {existing}: org {db['org_titles'].get(old_org)!r} replaced by {org_key}")
+            if not (new_blocks or moves or new_name or org_change):
+                unchanged += 1
+                continue
+        elif attach and name:
             hits = db["vineyards_by_name"].get(name.lower(), [])
             if len(hits) == 1:
                 here = gpd.GeoSeries([b.geometry.union_all()], crs=4326).to_crs(EQUAL_AREA).iloc[0]
@@ -222,17 +276,39 @@ def plan(sites, blocks, orgs, db, include_todo, attach, allow_db_overlap):
                           "vineyard_org": vineyard_org, "org_relationship": relationship,
                           "ava_name": text(s.ava_name), "name_source": name_source,
                           "verification": "needs_field" if status == "road_check" else "imagery",
-                          "attach_to": target, "n_blocks": len(b)})
+                          "attach_to": target, "existing": existing, "n_blocks": len(b),
+                          "region": "so" if text(s.get("source_note")) == SO_TAG else "wv"})
     site_plan = pd.DataFrame(site_rows, columns=["site", "status", "vineyard_name", "org_key", "vineyard_org",
-                                                 "org_relationship", "ava_name",
-                                                 "name_source", "verification", "attach_to", "n_blocks"])
-    blocks = blocks[blocks.site.isin(keep_sites)]
+                                                 "org_relationship", "ava_name", "name_source", "verification",
+                                                 "attach_to", "existing", "n_blocks", "region"])
+    blocks = blocks[blocks.site.isin(keep_sites)].copy()
+    target_of = dict(zip(site_plan.site, site_plan.existing))
+    blocks["action"] = [("new" if pd.isna(d) else "keep" if target_of.get(s) == v else "move")
+                        for d, v, s in zip(blocks.db_block, blocks.db_vineyard, blocks.site)]
+    if unchanged:
+        problem("skip", "unchanged", "", f"{unchanged} sites already loaded with nothing new")
 
-    # overlaps with the database and among staging blocks
+    # vineyards from earlier loads left with no blocks: deleted
+    out = blocks[blocks.action == "move"].groupby("db_vineyard").size()
+    into = blocks[blocks.action == "move"].site.map(target_of).dropna().value_counts()
+    empty_vineyards = []
+    for v, n in out.items():
+        left = db["vineyard_block_counts"].get(int(v), 0) - n + into.get(v, 0)
+        if left <= 0 and int(v) in db["loaded_vineyards"]:
+            empty_vineyards.append(int(v))
+            problem("warning", "vineyard_emptied", f"vineyard {int(v)}",
+                    f"{db['vineyard_names'].get(int(v)) or '(unnamed)'}: all its blocks move to another vineyard; deleted")
+        elif left <= 0:
+            problem("error", "vineyard_emptied_not_staged", f"vineyard {int(v)}",
+                    "All its blocks would move, but no staging load made it: not deleting it")
+    site_plan.attrs["empty_vineyards"] = empty_vineyards
+
+    # overlaps with the database (new blocks only) and among staging blocks
     if len(blocks) and len(db["blocks"]):
         b = blocks.to_crs(EQUAL_AREA)[["fid", "geometry"]]
+        b_new = b[blocks.action == "new"]
         d = db["blocks"].to_crs(EQUAL_AREA)
-        j = gpd.sjoin(b, d[["id", "vineyard_name", "geometry"]], predicate="intersects")
+        j = gpd.sjoin(b_new, d[["id", "vineyard_name", "geometry"]], predicate="intersects")
         if len(j):
             j["pct"] = [b.geometry.loc[f].intersection(d.geometry.loc[i]).area / b.geometry.loc[f].area
                         for f, i in zip(j.index, j.index_right)]
@@ -310,6 +386,19 @@ def read_db(cur):
             by_org.setdefault(n.strip().lower(), i)
     cur.execute("SELECT merged_id, kept_id FROM organization_merges")
     merges = dict(cur.fetchall())
+    vineyard_names = {r[0]: r[1] for r in rows}
+    cur.execute("SELECT id, vineyard_id FROM vineyard_blocks")
+    block_vineyard = dict(cur.fetchall())
+    counts = pd.Series(list(block_vineyard.values())).value_counts().to_dict()
+    cur.execute("""SELECT kind, staging_key, db_id FROM staging_load_map m JOIN staging_loads l ON l.id = m.load_id
+                   WHERE kind IN ('vineyard', 'block') AND staging_key ~ '^[0-9]+$' ORDER BY l.id""")
+    vineyard_map, block_map = {}, {}
+    for kind, key, i in cur.fetchall():          # later loads win
+        (vineyard_map if kind == "vineyard" else block_map)[int(key)] = i
+    cur.execute("SELECT staging_key, db_id FROM staging_load_map WHERE kind = 'org' ORDER BY load_id")
+    org_map = dict(cur.fetchall())
+    cur.execute("SELECT DISTINCT db_id FROM staging_load_map WHERE kind = 'vineyard' AND action = 'created'")
+    loaded_vineyards = {r[0] for r in cur.fetchall()}
     cur.execute("SELECT id, vineyard_name, ST_AsBinary(geometry) FROM vineyard_blocks WHERE geometry IS NOT NULL")
     rows = cur.fetchall()
     blocks = gpd.GeoDataFrame({"id": [r[0] for r in rows], "vineyard_name": [r[1] for r in rows]},
@@ -318,15 +407,28 @@ def read_db(cur):
     return {"vineyards_by_name": by_name, "vineyard_orgs": vineyard_orgs, "vineyard_shapes": vineyard_shapes,
             "vineyard_org_text": vineyard_org_text, "has_relationship": has_relationship,
             "org_titles": titles, "orgs_by_name": by_org, "merges": merges,
-            "blocks": blocks}
+            "blocks": blocks, "vineyard_names": vineyard_names, "block_vineyard": block_vineyard,
+            "vineyard_block_counts": counts, "vineyard_map": vineyard_map, "block_map": block_map,
+            "loaded_vineyards": loaded_vineyards, "org_map": org_map}
 
 
-def load(cur, tag, source_dataset, staging_file, site_plan, blocks, org_plan, parcels_path):
+def so_parcels(blocks, path):
+    """Southern Oregon taxlots near the blocks, shaped like the ReportAll fields block_parcels() reads."""
+    mask = gpd.GeoSeries([blocks.to_crs(EQUAL_AREA).buffer(50).union_all()], crs=EQUAL_AREA).to_crs(4326).iloc[0]
+    p = pyogrio.read_dataframe(path, layer="parcels", columns=["parcel_key", "parcel_id", "county"], mask=mask)
+    p = p[p.geometry.notna()].to_crs(EQUAL_AREA)
+    p["geometry"] = p.make_valid()
+    return p.assign(lrid=p.parcel_key, parcelid=p.parcel_id, statefp="41",
+                    countyfp=p.county.str.upper().map(SO_COUNTY_FIPS), countyname=p.county.str.title())
+
+
+def load(cur, tag, source_dataset, staging_file, site_plan, blocks, org_plan, parcels_path,
+         so_source_dataset=None, so_parcels_path=None):
     from psycopg2.extras import Json
     cur.execute("INSERT INTO staging_loads (load_tag, source_dataset, staging_file) VALUES (%s, %s, %s) RETURNING id",
                 (tag, source_dataset, str(staging_file)))
     load_id = cur.fetchone()[0]
-    mapped = []
+    mapped, before = [], {"vineyards": [], "blocks": [], "deleted_vineyards": []}
 
     org_ids = {}
     for o in org_plan.itertuples():
@@ -340,12 +442,34 @@ def load(cur, tag, source_dataset, staging_file, site_plan, blocks, org_plan, pa
         mapped.append(("org", o.org_key, org_ids[o.org_key], o.action))
     titles = {k: t for k, t in zip(org_plan.org_key, org_plan.title)}
 
-    block_ids = {}
+    block_ids, moved, updated = {}, 0, 0
     for s in site_plan.itertuples():
         b = blocks[blocks.site == s.site]
         name, org_key, ava, name_source = text(s.vineyard_name), text(s.org_key), text(s.ava_name), text(s.name_source)
         org_id = org_ids.get(org_key) if org_key else None
-        if not pd.isna(s.attach_to) and s.attach_to is not None:
+        dataset = so_source_dataset if s.region == "so" and so_source_dataset else source_dataset
+        if not pd.isna(s.existing) and s.existing is not None:
+            # loaded before: write what changed since
+            vid = int(s.existing)
+            cur.execute("SELECT vineyard_name, winery_id, vineyard_org FROM vineyards WHERE id = %s", (vid,))
+            old_name, old_org, old_vo = cur.fetchone()
+            sets = {}
+            if name and (old_name or "").lower() != name.lower():
+                sets["vineyard_name"] = name
+            if org_id and org_id != old_org:
+                sets["winery_id"] = org_id
+                sets["vineyard_org"] = text(s.vineyard_org) or titles.get(org_key)
+            if sets:
+                before["vineyards"].append({"id": vid, "vineyard_name": old_name, "winery_id": old_org,
+                                            "vineyard_org": old_vo})
+                cur.execute(f"UPDATE vineyards SET {', '.join(f'{k} = %s' for k in sets)} WHERE id = %s",
+                            (*sets.values(), vid))
+                updated += 1
+            vname = sets.get("vineyard_name", old_name)
+            if "vineyard_name" in sets:
+                cur.execute("UPDATE vineyard_blocks SET vineyard_name = %s WHERE vineyard_id = %s", (vname, vid))
+            action = "attached"
+        elif not pd.isna(s.attach_to) and s.attach_to is not None:
             vid = int(s.attach_to)
             cur.execute("SELECT vineyard_name FROM vineyards WHERE id = %s", (vid,))
             vname = cur.fetchone()[0]
@@ -358,16 +482,24 @@ def load(cur, tag, source_dataset, staging_file, site_plan, blocks, org_plan, pa
                 cur.execute("""INSERT INTO vineyards (source_dataset, vineyard_name, vineyard_org, winery_id, ava_name,
                                                       geometry, org_relationship)
                                VALUES (%s, %s, %s, %s, %s, ST_Multi(ST_GeomFromWKB(%s, 4326)), %s) RETURNING id""",
-                            (source_dataset, name, vineyard_org, org_id, ava, footprint.wkb, relationship))
+                            (dataset, name, vineyard_org, org_id, ava, footprint.wkb, relationship))
             else:
                 cur.execute("""INSERT INTO vineyards (source_dataset, vineyard_name, vineyard_org, winery_id, ava_name, geometry)
                                VALUES (%s, %s, %s, %s, %s, ST_Multi(ST_GeomFromWKB(%s, 4326))) RETURNING id""",
-                            (source_dataset, name, vineyard_org, org_id, ava, footprint.wkb))
+                            (dataset, name, vineyard_org, org_id, ava, footprint.wkb))
             vid = cur.fetchone()[0]
             vname = name
             action = "created"
         mapped.append(("vineyard", str(s.site), vid, action))
         for blk in b.itertuples():
+            if blk.action == "keep":
+                continue
+            if blk.action == "move":
+                before["blocks"].append({"id": int(blk.db_block), "vineyard_id": int(blk.db_vineyard)})
+                cur.execute("UPDATE vineyard_blocks SET vineyard_id = %s, vineyard_name = %s WHERE id = %s",
+                            (vid, vname, int(blk.db_block)))
+                moved += 1
+                continue
             cur.execute("""INSERT INTO vineyard_blocks
                              (vineyard_id, vineyard_name, block_name, notes, geometry, source_dataset,
                               owb_dataset, verification, name_source)
@@ -376,28 +508,52 @@ def load(cur, tag, source_dataset, staging_file, site_plan, blocks, org_plan, pa
                         # block_name stays empty: staging polygons carry vineyard names, not the
                         # grower's own block names (those come later, from growers)
                         (vid, vname, None, (text(blk.notes) or None) and text(blk.notes)[:500],
-                         blk.geometry.wkb, source_dataset, s.verification, name_source))
+                         blk.geometry.wkb, dataset, s.verification, name_source))
             block_ids[blk.fid] = cur.fetchone()[0]
             mapped.append(("block", str(blk.fid), block_ids[blk.fid], "created"))
+
+    deleted = 0
+    for v in site_plan.attrs.get("empty_vineyards", []):
+        cur.execute("SELECT count(*) FROM vineyard_blocks WHERE vineyard_id = %s", (v,))
+        if cur.fetchone()[0]:
+            raise click.ClickException(f"Vineyard {v} was to be emptied but still has blocks")
+        cur.execute("SELECT row_to_json(v) FROM vineyards v WHERE id = %s", (v,))
+        row = cur.fetchone()[0]
+        row.pop("geometry", None)
+        before["deleted_vineyards"].append(row)
+        cur.execute("DELETE FROM vineyards WHERE id = %s", (v,))
+        deleted += 1
 
     links = pd.DataFrame()
     if block_ids:
         g = blocks.loc[list(block_ids)].copy()
         g["key"] = [block_ids[f] for f in g.index]
-        links = cbp.block_parcels(g, parcels_path)
-        release_id = cbp.ensure_release(cur)
-        cbp.insert_links(cur, release_id, links)
+        region = g.site.map(dict(zip(site_plan.site, site_plan.region)))
+        parts = []
+        if (region == "wv").any():
+            wv = cbp.block_parcels(g[region == "wv"], parcels_path)
+            cbp.insert_links(cur, cbp.ensure_release(cur), wv)
+            parts.append(wv)
+        if (region == "so").any():
+            if not so_parcels_path:
+                raise click.ClickException("Southern Oregon blocks need --so-parcels")
+            sg = g[region == "so"]
+            so = cbp.block_parcels(sg, parcels=so_parcels(sg, so_parcels_path))
+            cbp.insert_links(cur, cbp.ensure_release(cur, SO_RELEASE), so)
+            parts.append(so)
+        links = pd.concat(parts)
 
     from psycopg2.extras import execute_values
     execute_values(cur, "INSERT INTO staging_load_map (load_id, kind, staging_key, db_id, action) VALUES %s",
                    [(load_id, k, key, i, a) for k, key, i, a in mapped])
     summary = {"sites": len(site_plan), "vineyards_created": sum(1 for m in mapped if m[0] == "vineyard" and m[3] == "created"),
                "vineyards_attached": sum(1 for m in mapped if m[0] == "vineyard" and m[3] == "attached"),
+               "vineyards_updated": updated, "vineyards_deleted": deleted, "blocks_moved": moved,
                "blocks": len(block_ids), "orgs_created": sum(1 for m in mapped if m[0] == "org" and m[3] == "created"),
                "orgs_matched": sum(1 for m in mapped if m[0] == "org" and m[3] == "matched"),
                "parcel_links": len(links)}
     cur.execute("UPDATE staging_loads SET summary = %s WHERE id = %s", (Json(summary), load_id))
-    return load_id, summary
+    return load_id, summary, before
 
 
 def undo(cur, tag):
@@ -431,6 +587,10 @@ def undo(cur, tag):
               help="Name of this load (one load per tag)")
 @click.option("--source-dataset", default="wv-traced-2026", show_default=True,
               help="Written to source_dataset on the new vineyards and blocks")
+@click.option("--so-source-dataset", default="so-traced-2026", show_default=True,
+              help="source_dataset for Southern Oregon sites")
+@click.option("--so-parcels", default=str(HERE.parent / "data/southern-oregon/southern-oregon-parcels.gpkg"),
+              show_default=True, type=click.Path(exists=True))
 @click.option("--include-todo", is_flag=True, help="Also load To do sites that have blocks, as unnamed vineyards")
 @click.option("--no-attach", "attach", flag_value=False, default=True,
               help="Never join an existing database vineyard by name")
@@ -439,7 +599,7 @@ def undo(cur, tag):
 @click.option("--rehearse", is_flag=True, help="Load inside a transaction, report, roll back")
 @click.option("--commit", is_flag=True, help="Load and commit")
 @click.option("--undo", "undo_tag", default=None, help="Remove what this load tag created")
-def main(staging, parcels, env_file, tag, source_dataset, include_todo, attach, allow_db_overlap, report,
+def main(staging, parcels, env_file, tag, source_dataset, so_source_dataset, so_parcels, include_todo, attach, allow_db_overlap, report,
          rehearse, commit, undo_tag):
     import psycopg2
     if rehearse and commit:
@@ -475,10 +635,16 @@ def main(staging, parcels, env_file, tag, source_dataset, include_todo, attach, 
         problems.loc[len(problems)] = ["error", "tag_used", tag, "This tag was already loaded; pick another --tag"]
 
     attached = site_plan.attach_to.notna().sum()
+    existing = site_plan.existing.notna().sum()
+    new_b = block_plan[block_plan.action == "new"]
     click.echo(f"Staging: {len(sites)} sites, {len(blocks)} traced blocks")
-    click.echo(f"Would load: {len(site_plan)} sites → {len(site_plan) - attached} new vineyards, "
-               f"{attached} joined to existing ones; {len(block_plan)} blocks "
-               f"({block_plan.to_crs(EQUAL_AREA).area.sum() / 4046.86:,.1f} ac)")
+    click.echo(f"Would load: {len(site_plan)} sites → {len(site_plan) - attached - existing} new vineyards, "
+               f"{attached} joined to existing ones by name, {existing} loaded before and updated; "
+               f"{len(new_b)} new blocks ({new_b.to_crs(EQUAL_AREA).area.sum() / 4046.86:,.1f} ac), "
+               f"{(block_plan.action == 'move').sum()} blocks moved, "
+               f"{len(site_plan.attrs.get('empty_vineyards', []))} emptied vineyards deleted")
+    if len(site_plan):
+        click.echo(f"By region: {site_plan.region.value_counts().to_dict()}")
     if len(org_plan):
         click.echo(f"Orgs: {(org_plan.action == 'matched').sum()} existing, {(org_plan.action == 'created').sum()} new")
     if len(site_plan):
@@ -506,7 +672,8 @@ def main(staging, parcels, env_file, tag, source_dataset, include_todo, attach, 
         conn.rollback()
         click.echo("Nothing to load")
         return
-    load_id, summary = load(cur, tag, source_dataset, staging, site_plan, block_plan, org_plan, parcels)
+    load_id, summary, before = load(cur, tag, source_dataset, staging, site_plan, block_plan, org_plan, parcels,
+                                    so_source_dataset, so_parcels)
     cur.execute("""SELECT count(*), round(sum(acres), 1), count(*) FILTER (WHERE acres IS NULL)
                    FROM vineyard_blocks WHERE id IN (SELECT db_id FROM staging_load_map WHERE load_id = %s AND kind = 'block')""",
                 (load_id,))
@@ -519,8 +686,12 @@ def main(staging, parcels, env_file, tag, source_dataset, include_todo, attach, 
     click.echo(f"Database check: {n} blocks, {acres} ac by the database's own trigger, {no_acres} without acres; "
                f"{no_footprint} vineyards without a footprint")
     if commit:
+        out = HERE.parent.parent / "backups" / f"{tag}-before.json"
+        out.parent.mkdir(exist_ok=True)
+        out.write_text(json.dumps(before, indent=1, default=str))
         conn.commit()
-        click.echo(f"Committed as load {tag} (id {load_id}). Undo with --undo {tag} --commit")
+        click.echo(f"Committed as load {tag} (id {load_id}). Undo with --undo {tag} --commit "
+                   f"(removes what it created; values it replaced are in {out})")
     else:
         conn.rollback()
         click.echo("Rehearsal: rolled back, nothing written")

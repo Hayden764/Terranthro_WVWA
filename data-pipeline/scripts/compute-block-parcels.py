@@ -77,13 +77,13 @@ def block_parcels(blocks, parcels_path=DEFAULT_PARCELS, parcels=None):
     return out[["key", "parcel_key", "parcel_id", "county_fips", "county_name", "overlap_m2", "block_pct"]]
 
 
-def ensure_release(cur):
-    cur.execute("SELECT id FROM parcel_releases WHERE name = %s", (RELEASE["name"],))
+def ensure_release(cur, release=RELEASE):
+    cur.execute("SELECT id FROM parcel_releases WHERE name = %s", (release["name"],))
     row = cur.fetchone()
     if row:
         return row[0]
     cur.execute("""INSERT INTO parcel_releases (name, provider, data_through, notes)
-                   VALUES (%(name)s, %(provider)s, %(data_through)s, %(notes)s) RETURNING id""", RELEASE)
+                   VALUES (%(name)s, %(provider)s, %(data_through)s, %(notes)s) RETURNING id""", release)
     return cur.fetchone()[0]
 
 

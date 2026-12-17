@@ -8,7 +8,7 @@ import { topoRangeLabel } from '../config/topoClasses';
 import { legendGroupsFor } from '../lib/legendGroups';
 import { describeLegendSelection } from '../lib/legendSelection';
 import { useVintagePlayback } from './climate/VintageYearControls';
-import { VINEYARD_PALETTE, VINEYARD_WHITE, VINEYARD_STRIPE, VINEYARD_STRIPE_EDGE, VINEYARD_OUTLINE_WHITE } from './WVWAMap';
+import { VINEYARD_PALETTE, VINEYARD_WHITE, VINEYARD_STRIPE, VINEYARD_STRIPE_EDGE, VINEYARD_OUTLINE_WHITE, VINEYARD_OUTLINE_BLUE } from './WVWAMap';
 import LegendFilter from './LegendFilter';
 
 /**
@@ -321,7 +321,7 @@ function HighlightRows({ scope }) {
       {scope === 'winery' ? (
         <>
           <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_WHITE} edge />}>This winery&rsquo;s vineyards</LegendRow>
-          <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_WHITE} edge thick />}>Hovered or open vineyard</LegendRow>
+          <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_BLUE} thick />}>Open or hovered vineyard</LegendRow>
         </>
       ) : (
         <LegendRow swatch={<StripeSwatch />}>Hovered vineyard</LegendRow>

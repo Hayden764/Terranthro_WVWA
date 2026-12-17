@@ -220,6 +220,23 @@ export const VINEYARD_WHITE = '#FFFFFF';  // unnamed — "help us name it" (plai
 export const VINEYARD_STRIPE = '#FFFFFF';
 export const VINEYARD_STRIPE_EDGE = 'rgba(20, 20, 20, 0.55)';
 export const VINEYARD_OUTLINE_WHITE = '#FFFFFF';
+// The open vineyard, and the one hovered in the winery panel (--color-interactive)
+export const VINEYARD_OUTLINE_BLUE = '#2E9BFF';
+
+/**
+ * Put features in the hovered-vineyard source. While anything is hovered the
+ * open vineyard's blue border steps aside, so only one vineyard is ever blue;
+ * it comes back as soon as the hover ends.
+ */
+function setHoveredVineyards(map, features) {
+  const src = map?.getSource?.('vineyards-hovered');
+  if (!src) return false;
+  src.setData({ type: 'FeatureCollection', features: features || [] });
+  if (map.getLayer('vineyards-focused-line')) {
+    map.setPaintProperty('vineyards-focused-line', 'line-opacity', features?.length ? 0 : 1);
+  }
+  return true;
+}
 // audit-ignore-end
 
 /**
@@ -767,6 +784,14 @@ function setVineyardReferenceSoftFocus(map, isSoftFocused) {
   // marked by its outline alone. Outside (e.g. the touch preview) it keeps its stripes.
   if (map.getLayer('vineyards-hovered-fill')) {
     map.setPaintProperty('vineyards-hovered-fill', 'fill-opacity', isSoftFocused ? 0 : 0.9);
+  }
+  // Inside a winery a hovered vineyard is blue, like the open one it stands in
+  // for; a single polygon hovered in the polygon list stays yellow.
+  if (map.getLayer('vineyards-hovered-line')) {
+    map.setPaintProperty('vineyards-hovered-line', 'line-color', [
+      'case', ['boolean', ['get', 'polygon_hover'], false], '#F5C518',
+      isSoftFocused ? VINEYARD_OUTLINE_BLUE : VINEYARD_OUTLINE_WHITE,
+    ]);
   }
   if (map.getLayer('vineyards-reference-hover-line')) {
     map.setPaintProperty('vineyards-reference-hover-line', 'line-width', hoverLineWidth);
@@ -2013,9 +2038,7 @@ const WVWAMap = forwardRef(function WVWAMap({
     hoverVineyards(features) {
       const map = mapRef.current;
       if (!map) return;
-      const src = map.getSource('vineyards-hovered');
-      if (src) {
-        src.setData({ type: 'FeatureCollection', features: features || [] });
+      if (setHoveredVineyards(map, features)) {
         normalizeOverlayAndLabelOrder(map, basemapLabelLayerIdsRef.current);
       }
     },
@@ -2055,14 +2078,15 @@ const WVWAMap = forwardRef(function WVWAMap({
 
   // Commit the tapped vineyard: this is the second, explicit step of the touch
   // flow, doing exactly what a desktop click does — open the winery with this
-  // vineyard expanded, without moving the camera.
+  // vineyard expanded and frame the vineyard.
   const openPreviewedVineyard = useCallback(() => {
     const p = previewVineyard;
     if (!p) return;
     if (p.listing) setSelectedListingRef.current?.(p.listing);
     onVineyardFocusRef.current?.(p.name || null);
-    const src = mapRef.current?.getSource?.('vineyards-hovered');
-    if (src) src.setData({ type: 'FeatureCollection', features: [] });
+    const group = VINEYARD_ALL_BY_NAME[normalizeVineyardName(p.name)];
+    if (group?.length) focusAllVineyardsRef.current?.(group);
+    setHoveredVineyards(mapRef.current, []);
     setPreviewVineyard(null);
   }, [previewVineyard]);
 
@@ -2144,15 +2168,10 @@ const WVWAMap = forwardRef(function WVWAMap({
   const onVineyardHover = useCallback((featureOrFeatures) => {
     const map = mapRef.current;
     if (!map) return;
-    const src = map.getSource('vineyards-hovered');
-    if (!src) return;
     const features = Array.isArray(featureOrFeatures)
       ? featureOrFeatures
       : (featureOrFeatures ? [featureOrFeatures] : []);
-    src.setData({
-      type: 'FeatureCollection',
-      features,
-    });
+    setHoveredVineyards(map, features);
   }, []);
 
   // ── "View All Vineyards" → fit map to combined bbox of every parcel ──
@@ -2975,11 +2994,13 @@ const WVWAMap = forwardRef(function WVWAMap({
           if (linkedListing) {
             setSelectedListingRef.current?.(linkedListing);
           }
-          // Deliberately no camera move: the user picked THIS vineyard, so the
-          // view they framed is the answer. The sidebar opens the winery and
-          // expands the clicked vineyard; "View all vineyards" there (or the
-          // map's own button) is what zooms out to the rest of the estate.
+          // Open the winery with this vineyard expanded, and frame the vineyard
+          // (every block sharing its name, or just the clicked one if unnamed).
           onVineyardFocusRef.current?.(vineyardName);
+          const clickedGroup = VINEYARD_ALL_BY_NAME[normalizeVineyardName(vineyardName)];
+          focusAllVineyardsRef.current?.(clickedGroup?.length
+            ? clickedGroup
+            : [{ type: 'Feature', geometry: clickedFeature.geometry, properties: clickedProps }]);
         });
 
         // Tapping the map away from any vineyard dismisses the preview.
@@ -3107,6 +3128,10 @@ const WVWAMap = forwardRef(function WVWAMap({
           }
           setSelectedListingRef.current?.(listing);
           onVineyardFocusRef.current?.(vineyardName);
+          const clickedGroup = VINEYARD_ALL_BY_NAME[normalizeVineyardName(vineyardName)];
+          focusAllVineyardsRef.current?.(clickedGroup?.length
+            ? clickedGroup
+            : [{ type: 'Feature', geometry: clickedFeature.geometry, properties: clickedProps }]);
         });
 
         // Selected parcel highlight — updated dynamically when a listing is chosen
@@ -3143,7 +3168,7 @@ const WVWAMap = forwardRef(function WVWAMap({
         addOutlineLayer(map, {
           id: 'vineyards-hovered-line', source: 'vineyards-hovered',
           color: ['case', ['boolean', ['get', 'polygon_hover'], false], '#F5C518', VINEYARD_OUTLINE_WHITE],
-          width: ['case', ['boolean', ['get', 'polygon_hover'], false], 5, 4.5],
+          width: ['case', ['boolean', ['get', 'polygon_hover'], false], 5, 4],
         });
 
         // The one vineyard opened on the winery page (expanded card or a map
@@ -3153,8 +3178,8 @@ const WVWAMap = forwardRef(function WVWAMap({
           data: { type: 'FeatureCollection', features: [] },
         });
         // Outline only (no stripes) so the terrain inside the blocks stays readable;
-        // the thicker line is what sets it apart from the winery's other vineyards.
-        addOutlineLayer(map, { id: 'vineyards-focused-line', source: 'vineyards-focused', color: VINEYARD_OUTLINE_WHITE, width: 4.5 });
+        // blue sets it apart from the winery's other (white) vineyards.
+        addOutlineLayer(map, { id: 'vineyards-focused-line', source: 'vineyards-focused', color: VINEYARD_OUTLINE_BLUE, width: 4 });
 
       } catch (e) {
         console.warn('WVWAMap: failed to load Adelsheim vineyard polygons', e);

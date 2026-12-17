@@ -442,6 +442,126 @@ Maps and scores are in `data/sub-ava-2022/` on the Mac (510 MB, checksums verifi
 The labels are in `data/BlocksDB-unseen-2026-11-02/`. Rerun with
 `scripts/run-sub-avas.sh`.
 
+## 2026-11-04 — Staging layer for naming and retracing
+
+Hand-cleaning of the model outlines is finished. Naming and retracing now happen in
+one new file, kept apart from both the model output and the database:
+`data-pipeline/data/Vineyards_W_Names/new_vineyards_staging.gpkg`, added to a QGIS
+project by dragging in `new_vineyards_staging.qlr`.
+
+Built by `scripts/build-naming-staging.py` (refuses to overwrite an existing file) and
+`scripts/style-naming-staging.py` (forms only; safe to re-run), against the DB snapshot
+`data/BlocksDB-2026-11-04/`.
+
+- Cleaned outlines: 1,873 valley + 1,617 sub-AVA. 2,099 are at least 50 % inside a DB
+  block and left out (`outlines_in_db`); 1,391 are on the worklist (`model_outlines`).
+- `staging_vineyards`: 754 sites, 8,167 model acres. A site is outlines within 50 m,
+  except that two outlines with different known parcel owners are not joined directly.
+- `staging_blocks`: empty; retraced blocks go here. `vineyard_id` fills in from the site
+  under the new shape.
+- `staging_orgs`: 820 dropdown rows: 342 DB orgs (177 carrying matched TTB permits),
+  414 TTB `new`, 64 TTB `same_site`.
+- Status: todo, named, owner_only, unknown, follow_up, road_check, not_vineyard.
+  Confidence is separate for name and org: high, medium, low.
+- Clues: 370 of 754 sites have an owner, org suggestion or neighbouring DB name; 224 have
+  an owner. Marion, Clackamas, Washington and most Yamhill have no parcel owner names, and
+  Google Places has not been run outside the six west AVAs.
+
+Forms were tested without the QGIS interface on a scratch copy. The loader into the
+database is not built.
+
+Clues added the same day by `scripts/refresh-staging-hints.py`, which writes only two
+read-only columns and keeps a dated backup: `county_owners` (Marion County's own public
+parcel service, cached in `data/county-owners/`) and `google_places`. Clackamas says it does
+not publish owner names online, Washington's public taxlot layers have no owner field, and
+no public Yamhill service was found. Oregon water-right holders were tried and dropped.
+Google Places for the sites needs an API key: `data/google-wineries/staging_sites_boundary.geojson`
+is the sites plus 500 m (717 search areas, 1,434 calls at the 3 km radius, two place types).
+
+2026-11-05: the first 26 traced polygons had been drawn into `staging_vineyards` instead of
+`staging_blocks`, so each got a To do status and its own vineyard id.
+`scripts/move-traced-to-blocks.py` moved them to `staging_blocks` (7 sites, 31.4 ac; two with
+no overlap linked to the nearest site) and kept a backup. The style now saves new blocks
+with no form pop-up, and the worklist rejects a new polygon (hard not-null on `site_id`).
+The org field keeps only names that match the list: text that does not match saves as
+blank, so a missing org is added as a `staging_orgs` row first.
+
+## 2026-11-16 — Tracing totals, parcel links and the staging loader
+
+Tracing status: 1,505 blocks traced on 587 worklist sites. Willamette Valley AVA total,
+overlaps counted once: 15,960.8 ac in the database (16,202.1 before merging its 51
+overlapping block pairs) + 6,601.3 ac new from staging = 22,562.1 ac. The 98 sites with
+no traced block (855.5 ac of model outline) were split off into
+`data/Vineyards_W_Names/possible_vineyards_to_check.gpkg` for checking another way.
+
+Parcels (option B): migration `038_block_parcels_and_staging_loads.sql`, not yet applied.
+- `block_parcels`: tax parcels under each block, worked out from geometry, ids only (no
+  owner names, no parcel shapes), under a dated `parcel_releases` row
+  (`reportall-2026-05`, from `data/Parcel_WIllamette.gpkg`). A parcel counts when it
+  covers at least 1 % and 20 m² of the block.
+- `staging_loads` + `staging_load_map`: every staging site, block and org mapped to the
+  row it became, so a load can be traced or undone.
+- `vineyard_blocks.name_source` also allows historical_map, google_maps, ttb_permit,
+  own_knowledge and other.
+- `scripts/compute-block-parcels.py` backfills existing blocks. Offline on the 2026-11-04
+  snapshot: 5,474 links; 4,529 of 4,532 blocks are on a parcel, most on exactly one.
+
+Naming layer: `scripts/build-staging-parcels.py` writes `staging_parcels.gpkg` (3,795
+parcels near staging sites, blocks and possible vineyards). ReportAll has almost no
+Marion owners, so Marion's are taken from the county's own service by tax lot (772 of
+976). Clackamas and Washington still have no owner names. The .qlr now includes the
+parcels (owner-name labels below 1:8,000) and the possible vineyards.
+
+Loader: `scripts/load-staging-vineyards.py` — checks only by default, `--rehearse`
+(loads in a transaction and rolls back), `--commit`, `--undo TAG`. Loads sites with
+traced blocks whose status is not To do or Not a vineyard. Joins an existing database
+vineyard only on an exact name match within 1 km. Rehearsed against production with
+migration 038 inside a rolled-back transaction on a test copy: 4 vineyards created,
+1 joined, 139 blocks (acres from the database trigger), 2 new orgs, 159 parcel links,
+undo clean, production unchanged. Checks on the real file today: 489 sites still To do,
+and blocks 370, 520 and 1495 point at sites no longer on the worklist (193, 235, 762).
+
+**Applied 2026-11-16 (later that day):** migration 038 applied to production, and
+`compute-block-parcels.py --commit` wrote 5,474 parcel links under release
+`reportall-2026-05` (id 1). 4,529 of the 4,532 blocks that have a shape sit on at least
+one parcel (median 1, max 6). The other 3 (7598 Foothills, 7719 and 7721 Knudsen) are
+0-acre shapes, so they are left for the DB block cleanup. 157 blocks have no shape at all.
+New staging loads now add their own parcel links when they are written.
+
+**2026-11-17, Google Places search reworked:** `download-places-by-ava.py --staging` now builds
+its area straight from the staging file (sites, traced blocks and possible vineyards, plus
+500 m: 555 km²). It searches only the grid squares that touch that area, each with the
+smallest circle that covers it, and splits a square into quarters whenever Google returns
+a full 20. At the 5 km default that is 167 circles, or 334 first-pass searches, compared
+with 1,434 before. A mock run with twice the real site density found every test point
+in 660 searches. `--dry-run` counts the searches without calling Google, and `--max-calls`
+(default 3000) stops a run before it goes over.
+
+**2026-11-17, vineyard org and relationship:** two new staging fields, both on the site,
+because the database keeps them on each vineyard. They are added by
+`scripts/add-vineyard-org-fields.py` and styled by `style-naming-staging.py`.
+- `vineyard_org_key` is the owner or parent company, picked from staging_orgs. Left blank,
+  it means the same as the winery org. The 397 existing database `vineyard_org` names that
+  aren't organizations were added to staging_orgs as `dbvo-` keys. 'Independent',
+  'Unknown' and '??' were left out.
+- `org_relationship` takes estate, independent, parent_company, leased or other. It goes to
+  the new `vineyards.org_relationship` column (migration 039, not applied).
+
+The loader writes `vineyards.vineyard_org` as text, either the vineyard org or the winery
+org, and never makes an org row for it. A site that joins an existing vineyard keeps that
+vineyard's values, with a warning if they differ. Rehearsed on production (039 plus 4 test
+sites, rolled back): the values were right, the check constraint holds, and production was
+unchanged.
+
+Applied the same day. The fields were added to the real staging file (backup
+`.backup-20261117-103856`) and the forms restyled. Migration 039 is live on production,
+with `org_relationship` NULL on all 1,107 existing vineyards. Google Places ran with 409
+searches and 0 smallest circles still full, and found 158 places in the area
+(`data/google-wineries/staging_sites_places.geojson`). `refresh-staging-hints.py` then gave
+174 sites Google hints (backup `.backup-20261117-104014`). Site 326 had lost its shape
+between 5 and 16 November. It is a To do site with no hand work, so its shape was restored
+from the 5 November backup, and the hints script now skips sites without a shape.
+
 ## 2026-11-18 — Whole-valley retrain on 2022 prepared
 
 **Decisions (Hayden).** Retrain on 2022 photos only, using the database blocks plus the
@@ -593,6 +713,49 @@ idle for about 6 hours until the run was restarted at 19:18 UTC. The retries
 downloaded normally. `lambda-prep-valley.sh` now retries failed tiles itself:
 up to 5 rounds, 10 minutes apart. New estimate: results around 11:00 UTC on
 Nov 20, about 37 hours of instance time, roughly $50.
+
+## 2026-11-20 — Whole-valley retrain results (V, W) and threshold sweep
+
+**Run.** The cut finished at 23:59 UTC on Nov 19: 268,920 patches, 84 GB. The
+mix was 93,677 positive, 77,980 negative, 54,093 hard negative and 43,170 false
+alarm. A second round of server failures (126 tiles) was retried by hand, and
+the rest were retried by the new automatic retry. Training: V ran all 60 epochs
+in 524 minutes (best val IoU 0.899 at epoch 44). W early-stopped at epoch 39
+(best 0.890 at epoch 24). Finished 14:46 UTC. Checkpoints are in
+`TrainingRun2/model-v3/checkpoints`. Scores and outlines are in
+`data/model-v3-runs` here; the sweep's probability maps are in
+`TrainingRun2/model-v3/sweep`.
+
+**Held-out scores at the 0.5 cutoff** (mean IoU over the three regions:
+C-pair 0.627, V 0.735, W 0.753):
+
+| Region | Model | IoU | Missed | False alarms |
+|---|---|---|---|---|
+| Test – Mt Angel-Monitor | final-C | 0.206 | 4 / 65 | 561 (1,136 ha) |
+| | C-pair | 0.200 | 5 / 65 | 536 (1,197 ha) |
+| | V | 0.542 | 28 / 65 | 90 (44 ha) |
+| | W | 0.575 | 23 / 65 | 137 (67 ha) |
+| Van Duzer Corridor | C-pair | 0.796 | 3 / 197 | 89 (85 ha) |
+| | V | 0.835 | 13 / 197 | 19 (8 ha) |
+| | W | 0.846 | 14 / 197 | 23 (8 ha) |
+| Lower Long Tom | C-pair | 0.886 | 4 / 131 | 30 (10 ha) |
+| | V | 0.829 | 12 / 131 | 7 (2 ha) |
+| | W | 0.839 | 8 / 131 | 8 (2 ha) |
+
+**What it shows.** The cleanup fixed farm-country false alarms (about 95 %
+fewer hectares; test-area IoU 0.21 → 0.54–0.58). The new models are much more
+cautious and miss many more blocks. Colour augmentation (V) costs a little on
+2022 imagery against W.
+
+**Threshold sweep** (cutoffs 0.25–0.5, `score-t*` folders):
+- **Wine country:** the extra misses are under-confidence. At 0.3, W misses
+  4 / 131 in Lower Long Tom (IoU 0.848, 5 ha of false alarms) and 9 / 197 in
+  Van Duzer (IoU 0.851, 17 ha), which beats C-pair on both counts in Van Duzer.
+- **Test area:** no cutoff recovers the misses. Even at 0.25, V misses 22 / 65
+  and W 21 / 65. The model is confident these blocks are not vineyard. Next:
+  look at the ~21 missed blocks (`*/test-mt-angel-monitor/score-t0.3/missed.geojson`)
+  to tell model errors (look-alikes of the deleted false alarms) from label
+  problems (loose tax-lot outlines, blocks pulled since 2022).
 
 ## 2026-11-23 — Southern Oregon 2022 run set up
 

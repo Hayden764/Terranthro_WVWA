@@ -1,89 +1,107 @@
 """
-AVA Winery & Vineyard Finder
------------------------------
-Loads an AVA boundary from a GeoJSON file in public/data/,
-tiles the bounding box with overlapping circles, queries Google
-Places Nearby Search (New) for wineries and vineyards, deduplicates
-by place_id, clips to the true AVA polygon, and writes a GeoJSON.
+Winery & Vineyard Finder (Google Places)
+----------------------------------------
+Searches Google Places Nearby Search (New) for wineries and vineyards over an
+area, deduplicates by place id, keeps the places inside the area and writes a
+GeoJSON of points.
 
-Requirements:
-    pip install requests shapely
+Only the area itself is searched. The area is cut into square cells, and a cell
+is searched only if it touches the area (for --staging, that means within
+--margin of a staging site, traced block or possible vineyard). Each cell is
+searched with the smallest circle that covers it, so there are no gaps between
+circles and little overlap.
+
+Google returns at most 20 places per search. When a cell comes back full, it is
+split into four and the quarters that touch the area are searched again, down
+to --min-radius. So start with a large --radius: quiet countryside costs one
+call per big cell, and only busy cells pay for the extra searches.
+
+Requirements: the data-pipeline .venv (requests, shapely, pyproj, geopandas).
 
 Usage:
-    export GOOGLE_PLACES_API_KEY="your_key_here"
+    cd data-pipeline
 
-    # Search a named AVA (filename without .geojson, underscores or spaces ok)
-    python download-places-by-ava.py --ava eola_amity_hills
+    # See how many searches a run would take (no key needed, no API calls)
+    .venv/bin/python scripts/download-places-by-ava.py --staging --dry-run
 
-    # Any arbitrary GeoJSON boundary
-    python download-places-by-ava.py --boundary /path/to/region.geojson
+    # Run it (key from the environment; see below)
+    read -s GOOGLE_PLACES_API_KEY && export GOOGLE_PLACES_API_KEY
+    .venv/bin/python scripts/download-places-by-ava.py --staging \
+        --output data/google-wineries/staging_sites_places.geojson
 
-    # Override output file, tile radius, or place types
-    python download-places-by-ava.py --ava yamhill_carlton --radius 2500
-    python download-places-by-ava.py --ava dundee_hills --types winery vineyard farm
+    # A named AVA (apps/wvwa/public/data/<name>.geojson) or any GeoJSON boundary
+    .venv/bin/python scripts/download-places-by-ava.py --ava eola_amity_hills
+    .venv/bin/python scripts/download-places-by-ava.py --boundary /path/to/region.geojson
 
-Available AVA files (public/data/<name>.geojson):
+Every run stops before going past --max-calls (default 3000), counting the
+extra searches from split cells.
+
+Available AVA files (apps/wvwa/public/data/<name>.geojson):
     chehalem_mountains, dundee_hills, eola_amity_hills, laurelwood_district,
     lower_long_tom, mcminnville, mount_pisgah_polk_county, ribbon_ridge,
     tualatin_hills, van_duzer_corridor, willamette_valley, yamhill_carlton
 """
 
-import os
-import sys
-import json
-import time
-import math
 import argparse
-import requests
+import json
+import math
+import os
+import shutil
+import sys
+import tempfile
+import time
 from pathlib import Path
-from shapely.geometry import Point, shape
+
+import requests
+from pyproj import Transformer
+from shapely.geometry import Point, box, shape
+from shapely.ops import transform, unary_union
+from shapely.prepared import prep
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 
 SCRIPT_DIR   = Path(__file__).resolve().parent
-REPO_ROOT    = SCRIPT_DIR.parent.parent
+PIPELINE_DIR = SCRIPT_DIR.parent
+REPO_ROOT    = PIPELINE_DIR.parent
 AVA_DATA_DIR = REPO_ROOT / "apps" / "wvwa" / "public" / "data"
+NAMES_DIR    = PIPELINE_DIR / "data" / "Vineyards_W_Names"
+STAGING_GPKG = NAMES_DIR / "new_vineyards_staging.gpkg"
+POSSIBLE_GPKG = NAMES_DIR / "possible_vineyards_to_check.gpkg"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 
 API_KEY = os.environ.get("GOOGLE_PLACES_API_KEY", "")
 
-# Default tile radius in meters. ~50% overlap at this spacing.
-DEFAULT_RADIUS_M = 3000
+DEFAULT_RADIUS_M     = 5000   # first-pass circle radius; busy cells are split
+DEFAULT_MIN_RADIUS_M = 300    # never split below this
+DEFAULT_MARGIN_M     = 500    # --staging: search this far around each site
+DEFAULT_MAX_CALLS    = 3000
+MAX_RESULTS_PER_CALL = 20     # Google Places (New) cap per request
+DEFAULT_TYPES        = ["winery", "vineyard"]
 
-# Google Places (New) caps at 20 results per request.
-MAX_RESULTS_PER_TILE = 20
+EQUAL_AREA = "EPSG:5070"
+to_m  = Transformer.from_crs("EPSG:4326", EQUAL_AREA, always_xy=True).transform
+to_ll = Transformer.from_crs(EQUAL_AREA, "EPSG:4326", always_xy=True).transform
 
-# Place types to search. Run one API pass per type to maximise recall.
-DEFAULT_TYPES = ["winery", "vineyard"]
-
-# ── AVA Loader ────────────────────────────────────────────────────────────────
+# ── Areas ─────────────────────────────────────────────────────────────────────
 
 def load_boundary(geojson_path: Path):
-    """
-    Returns (name, shapely_geometry) from a GeoJSON FeatureCollection
-    or single Feature with a Polygon or MultiPolygon geometry.
-    """
+    """(name, geometry in lon/lat) from a GeoJSON file. Every feature is used."""
     with open(geojson_path) as f:
         data = json.load(f)
-
     if data["type"] == "FeatureCollection":
-        features = data["features"]
-        if not features:
+        feats = data["features"]
+        if not feats:
             raise ValueError(f"No features in {geojson_path}")
-        feat = features[0]
+        props = feats[0].get("properties") or {}
+        geom = unary_union([shape(f["geometry"]) for f in feats if f.get("geometry")])
     elif data["type"] == "Feature":
-        feat = data
+        props = data.get("properties") or {}
+        geom = shape(data["geometry"])
     else:
-        # Bare geometry
-        return geojson_path.stem, shape(data)
-
-    name = (
-        feat.get("properties", {}).get("name")
-        or feat.get("properties", {}).get("ava_id")
-        or geojson_path.stem
-    )
-    return name, shape(feat["geometry"])
+        props, geom = {}, shape(data)
+    name = props.get("name") or props.get("ava_id") or geojson_path.stem
+    return name, geom
 
 
 def resolve_ava_path(ava_arg: str) -> Path:
@@ -97,36 +115,64 @@ def resolve_ava_path(ava_arg: str) -> Path:
         )
     return p
 
-# ── Tile Generator ────────────────────────────────────────────────────────────
 
-def _deg_lat(meters):
-    return meters / 111_320
+def staging_area(margin_m):
+    """Staging sites, traced blocks and possible vineyards, plus margin_m, in lon/lat.
+    Reads the staging file through a copy so QGIS can keep it open."""
+    import pyogrio
+    shapes = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for src, layers in ((STAGING_GPKG, ["staging_vineyards", "staging_blocks"]),
+                            (POSSIBLE_GPKG, ["possible_vineyards"])):
+            if not src.exists():
+                continue
+            dst = Path(tmp) / src.name
+            for suffix in ("", "-wal"):
+                part = src.with_name(src.name + suffix)
+                if part.exists():
+                    shutil.copy2(part, Path(tmp) / part.name)
+            for layer in layers:
+                df = pyogrio.read_dataframe(dst, layer=layer, columns=[])
+                shapes += [g for g in df.to_crs(4326).geometry if g is not None and not g.is_empty]
+    if not shapes:
+        raise SystemExit("No staging shapes found")
+    area_m = unary_union([transform(to_m, g).buffer(margin_m) for g in shapes])
+    return f"staging sites + {margin_m} m", transform(to_ll, area_m), len(shapes)
 
-def _deg_lng(meters, lat):
-    return meters / (111_320 * math.cos(math.radians(lat)))
+# ── Cells ─────────────────────────────────────────────────────────────────────
+# A square of side s is covered exactly by a circle of radius s/√2 at its centre.
 
-def generate_tiles(polygon, radius_m):
-    """
-    Yields (lat, lng) centers covering the polygon's bbox.
-    Step = radius so adjacent circles overlap by ~radius width.
-    Only yields centers whose circle intersects the polygon.
-    """
-    minx, miny, maxx, maxy = polygon.bounds  # lng, lat order
-    center_lat = (miny + maxy) / 2
+def cells_for(area_m, radius_m):
+    """Grid squares (in metres) whose covering circle has radius radius_m, keeping
+    only the squares that touch the area."""
+    side = radius_m * math.sqrt(2)
+    hit = prep(area_m)
+    minx, miny, maxx, maxy = area_m.bounds
+    out = []
+    y = miny
+    while y < maxy:
+        x = minx
+        while x < maxx:
+            c = box(x, y, x + side, y + side)
+            if hit.intersects(c):
+                out.append(c)
+            x += side
+        y += side
+    return out
 
-    step_lat = _deg_lat(radius_m)
-    step_lng = _deg_lng(radius_m, center_lat)
 
-    lat = miny
-    while lat <= maxy:
-        lng = minx
-        while lng <= maxx:
-            circle_center = Point(lng, lat)
-            # Quick prefilter: skip tiles whose center is far outside polygon
-            if polygon.distance(circle_center) * 111_320 <= radius_m:
-                yield (round(lat, 6), round(lng, 6))
-            lng += step_lng
-        lat += step_lat
+def quarters(cell, area_hit):
+    x0, y0, x1, y1 = cell.bounds
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    qs = [box(x0, y0, mx, my), box(mx, y0, x1, my), box(x0, my, mx, y1), box(mx, my, x1, y1)]
+    return [q for q in qs if area_hit.intersects(q)]
+
+
+def circle_of(cell):
+    """(lat, lng, radius_m) of the circle that covers a cell."""
+    x0, y0, x1, y1 = cell.bounds
+    lng, lat = to_ll((x0 + x1) / 2, (y0 + y1) / 2)
+    return round(lat, 6), round(lng, 6), (x1 - x0) / math.sqrt(2)
 
 # ── Places API ────────────────────────────────────────────────────────────────
 
@@ -142,50 +188,32 @@ FIELD_MASK = ",".join([
     "places.nationalPhoneNumber",
 ])
 
+
+class SearchFailed(Exception):
+    pass
+
+
 def search_nearby(lat, lng, radius_m, place_type):
-    url = "https://places.googleapis.com/v1/places:searchNearby"
-    headers = {
-        "Content-Type":    "application/json",
-        "X-Goog-Api-Key":  API_KEY,
-        "X-Goog-FieldMask": FIELD_MASK,
-    }
-    body = {
-        "includedTypes": [place_type],
-        "maxResultCount": MAX_RESULTS_PER_TILE,
-        "locationRestriction": {
-            "circle": {
-                "center": {"latitude": lat, "longitude": lng},
-                "radius": float(radius_m),
-            }
-        },
-    }
-    try:
-        resp = requests.post(url, headers=headers, json=body, timeout=10)
-        resp.raise_for_status()
-        return resp.json().get("places", [])
-    except requests.exceptions.RequestException as e:
-        print(f"  [ERROR] ({lat}, {lng}) type={place_type}: {e}")
-        return []
+    resp = requests.post(
+        "https://places.googleapis.com/v1/places:searchNearby",
+        headers={"Content-Type": "application/json", "X-Goog-Api-Key": API_KEY,
+                 "X-Goog-FieldMask": FIELD_MASK},
+        json={"includedTypes": [place_type], "maxResultCount": MAX_RESULTS_PER_CALL,
+              "locationRestriction": {"circle": {"center": {"latitude": lat, "longitude": lng},
+                                                 "radius": float(radius_m)}}},
+        timeout=20,
+    )
+    if resp.status_code != 200:
+        raise SearchFailed(f"HTTP {resp.status_code}: {resp.text[:300]}")
+    return resp.json().get("places", [])
 
-# ── Clip ──────────────────────────────────────────────────────────────────────
-
-def within_polygon(place, polygon):
-    loc = place.get("location", {})
-    lat, lng = loc.get("latitude"), loc.get("longitude")
-    if lat is None or lng is None:
-        return False
-    return polygon.contains(Point(lng, lat))
-
-# ── GeoJSON ───────────────────────────────────────────────────────────────────
+# ── Output ────────────────────────────────────────────────────────────────────
 
 def to_feature(place):
     loc = place.get("location", {})
     return {
         "type": "Feature",
-        "geometry": {
-            "type": "Point",
-            "coordinates": [loc.get("longitude"), loc.get("latitude")],
-        },
+        "geometry": {"type": "Point", "coordinates": [loc.get("longitude"), loc.get("latitude")]},
         "properties": {
             "place_id":     place.get("id"),
             "name":         (place.get("displayName") or {}).get("text"),
@@ -201,98 +229,121 @@ def to_feature(place):
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(description="Download wineries/vineyards for an AVA or region.")
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--ava",      metavar="NAME",
-                       help="AVA slug or name (matches public/data/<name>.geojson)")
-    group.add_argument("--boundary", metavar="PATH",
-                       help="Path to any GeoJSON boundary file")
-    parser.add_argument("--radius",  type=int, default=DEFAULT_RADIUS_M,
-                        help=f"Tile search radius in meters (default: {DEFAULT_RADIUS_M})")
-    parser.add_argument("--types",   nargs="+", default=DEFAULT_TYPES,
-                        help=f"Place types to query (default: {DEFAULT_TYPES})")
-    parser.add_argument("--output",  metavar="FILE",
-                        help="Output GeoJSON path (default: <ava>_places.geojson)")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Download Google Places wineries/vineyards for an area.")
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ava", metavar="NAME", help="AVA slug or name (apps/wvwa/public/data/<name>.geojson)")
+    g.add_argument("--boundary", metavar="PATH", help="Any GeoJSON boundary file")
+    g.add_argument("--staging", action="store_true",
+                   help="Search around the staging sites, traced blocks and possible vineyards")
+    ap.add_argument("--margin", type=int, default=DEFAULT_MARGIN_M,
+                    help=f"--staging: metres searched around each shape (default {DEFAULT_MARGIN_M})")
+    ap.add_argument("--radius", type=int, default=DEFAULT_RADIUS_M,
+                    help=f"First-pass circle radius in metres (default {DEFAULT_RADIUS_M})")
+    ap.add_argument("--min-radius", type=int, default=DEFAULT_MIN_RADIUS_M,
+                    help=f"Smallest circle when splitting full cells (default {DEFAULT_MIN_RADIUS_M})")
+    ap.add_argument("--types", nargs="+", default=DEFAULT_TYPES,
+                    help=f"Place types to query (default {DEFAULT_TYPES})")
+    ap.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS,
+                    help=f"Stop before making more searches than this (default {DEFAULT_MAX_CALLS})")
+    ap.add_argument("--dry-run", action="store_true", help="Count first-pass searches only; no API calls")
+    ap.add_argument("--output", metavar="FILE", help="Output GeoJSON (default <area>_places.geojson)")
+    args = ap.parse_args()
 
-    if not API_KEY:
-        print("Error: set GOOGLE_PLACES_API_KEY before running.")
-        sys.exit(1)
-
-    # Load boundary
-    if args.ava:
-        geojson_path = resolve_ava_path(args.ava)
+    if args.staging:
+        name, area, n_shapes = staging_area(args.margin)
+        stem = "staging_sites"
+        source = f"{n_shapes} staging shapes"
     else:
-        geojson_path = Path(args.boundary)
+        path = resolve_ava_path(args.ava) if args.ava else Path(args.boundary)
+        name, area = load_boundary(path)
+        stem, source = path.stem, str(path)
 
-    ava_name, polygon = load_boundary(geojson_path)
+    area_m = transform(to_m, area)
+    area_hit = prep(area_m)
+    cells = cells_for(area_m, args.radius)
+    first_pass = len(cells) * len(args.types)
+    output_file = args.output or f"{stem}_places.geojson"
 
-    output_file = args.output or f"{geojson_path.stem}_places.geojson"
-
-    tiles = list(generate_tiles(polygon, args.radius))
-
-    print(f"Region:         {ava_name}")
-    print(f"Boundary file:  {geojson_path}")
-    print(f"Place types:    {args.types}")
-    print(f"Tiles:          {len(tiles)}  (radius={args.radius}m)")
-    print(f"Max API calls:  {len(tiles) * len(args.types)}")
-    print(f"Output:         {output_file}")
+    print(f"Area:          {name} ({area_m.area / 1e6:,.0f} km², from {source})")
+    print(f"Place types:   {args.types}")
+    print(f"First pass:    {len(cells)} circles of {args.radius} m → {first_pass} searches")
+    print(f"Splitting:     full cells split to quarters, down to {args.min_radius} m")
+    print(f"Call limit:    {args.max_calls}")
+    print(f"Output:        {output_file}")
+    if args.dry_run:
+        print("Dry run: no searches made")
+        return
+    if not API_KEY:
+        sys.exit("Error: set GOOGLE_PLACES_API_KEY before running (see the top of this script).")
+    if first_pass > args.max_calls:
+        sys.exit(f"Error: the first pass alone needs {first_pass} searches, over --max-calls {args.max_calls}.")
     print("-" * 50)
 
-    seen_ids  = set()
-    all_places = []
-
+    seen, places = set(), []
+    calls = splits = still_full = 0
+    stopped = None
     for place_type in args.types:
         print(f"\n── Type: {place_type} ──")
-        for i, (lat, lng) in enumerate(tiles, 1):
-            print(f"  Tile {i}/{len(tiles)} ({lat}, {lng})...", end=" ", flush=True)
-            results = search_nearby(lat, lng, args.radius, place_type)
+        queue = list(cells)
+        while queue and not stopped:
+            if calls >= args.max_calls:
+                stopped = f"reached --max-calls {args.max_calls} with {len(queue)} cells left for {place_type}"
+                break
+            cell = queue.pop(0)
+            lat, lng, r = circle_of(cell)
+            try:
+                results = search_nearby(lat, lng, r, place_type)
+            except (requests.exceptions.RequestException, SearchFailed) as e:
+                stopped = f"search failed at ({lat}, {lng}): {e}"
+                break
+            calls += 1
+            new = 0
+            for p in results:
+                pid = p.get("id")
+                if pid and pid not in seen:
+                    seen.add(pid)
+                    places.append(p)
+                    new += 1
+            note = ""
+            if len(results) >= MAX_RESULTS_PER_CALL:
+                if r / 2 >= args.min_radius:
+                    kids = quarters(cell, area_hit)
+                    queue = kids + queue
+                    splits += 1
+                    note = f" → full, split into {len(kids)}"
+                else:
+                    still_full += 1
+                    note = " → full at the smallest circle, some places may be missed"
+            print(f"  #{calls} r={r:,.0f} m ({lat}, {lng}): {len(results)} returned, {new} new{note}", flush=True)
+            time.sleep(0.1)
+        if stopped:
+            break
 
-            new_count = 0
-            for place in results:
-                pid = place.get("id")
-                if pid and pid not in seen_ids:
-                    seen_ids.add(pid)
-                    all_places.append(place)
-                    new_count += 1
-
-            print(f"{len(results)} returned, {new_count} new")
-            time.sleep(0.2)
-
-    print("\n" + "-" * 50)
-    print(f"Raw total (pre-clip):  {len(all_places)} unique places")
-
-    clipped = [p for p in all_places if within_polygon(p, polygon)]
-    print(f"Within AVA polygon:    {len(clipped)} places")
+    kept = [p for p in places
+            if p.get("location") and area.contains(Point(p["location"]["longitude"], p["location"]["latitude"]))]
 
     geojson = {
         "type": "FeatureCollection",
         "metadata": {
-            "ava":               ava_name,
-            "boundary_file":     str(geojson_path),
-            "place_types":       args.types,
-            "tile_radius_m":     args.radius,
-            "tile_count":        len(tiles),
-            "total_before_clip": len(all_places),
-            "total_after_clip":  len(clipped),
+            "area": name, "source": source, "place_types": args.types,
+            "first_radius_m": args.radius, "min_radius_m": args.min_radius,
+            "first_pass_circles": len(cells), "searches": calls, "splits": splits,
+            "full_at_min_radius": still_full, "complete": stopped is None,
+            "total_before_clip": len(places), "total_after_clip": len(kept),
         },
-        "features": [to_feature(p) for p in clipped],
+        "features": [to_feature(p) for p in kept],
     }
-
     with open(output_file, "w") as f:
         json.dump(geojson, f, indent=2)
 
-    print(f"\nSaved → {output_file}")
-
-    # Summary table
-    print("\nName                              | Rating | Reviews | Types")
-    print("-" * 70)
-    for p in sorted(clipped, key=lambda x: x.get("rating") or 0, reverse=True):
-        name    = ((p.get("displayName") or {}).get("text") or "Unknown")[:33]
-        rating  = p.get("rating", "—")
-        reviews = p.get("userRatingCount", "—")
-        types   = ", ".join(p.get("types", []))[:20]
-        print(f"{name:<33} | {rating:<6} | {reviews:<7} | {types}")
+    print("\n" + "-" * 50)
+    print(f"Searches made:      {calls} ({splits} cells split)")
+    print(f"Places found:       {len(places)} unique, {len(kept)} inside the area")
+    print(f"Saved → {output_file}")
+    if still_full:
+        print(f"Note: {still_full} smallest circles were still full; lower --min-radius to dig deeper.")
+    if stopped:
+        sys.exit(f"Stopped early: {stopped}. The file holds what was found so far.")
 
 
 if __name__ == "__main__":

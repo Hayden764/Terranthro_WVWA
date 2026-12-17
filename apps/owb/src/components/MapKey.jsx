@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { alpha, border, interactive, interactiveSoft, ink, muted, parchment, MAP_GLASS, TOKENS } from '@terranthro/shared/styles/tokens.js';
-import { VINEYARD_THEMES, NO_DATA_COLOR, vineyardThemeLegend, THEME_MATCHING_LAYER } from '../config/vineyardThemes';
+import { VINEYARD_THEMES, NO_DATA_COLOR, vineyardThemeLegend } from '../config/vineyardThemes';
 import { CLIMATE_MAP_LAYERS, CLIMATE_MAP_GROUPS, VINTAGE_FIRST_YEAR, VINTAGE_LAST_YEAR, isVintageLayer } from '../config/climateMapConfig';
 import { TOPO_LAYER_TYPES } from '../config/topographyConfig';
 import { EARTH_LAYER_TYPES, EARTH_LAYER_IDS } from '../config/earthLayersConfig';
@@ -91,7 +91,6 @@ export default function MapKey({
   const range = activeLayer ? topoRanges[activeLayer] : null;
   const filterText = range ? topoRangeLabel(activeLayer, range) : describeLegendSelection(layerGroups, selected);
   const clearFilter = () => { onLegendSelectionChange?.(activeLayer, []); onTopoRangeChange?.(activeLayer, null); };
-  const redundant = !!activeLayer && !vineyardOutline && THEME_MATCHING_LAYER[vineyardTheme] === activeLayer;
 
   const position = isMobile
     ? { top: 12, right: 12, alignItems: 'flex-end' }
@@ -185,16 +184,6 @@ export default function MapKey({
             );
           })}
         </div>
-        {redundant && (
-          <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: interactiveSoft, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ ...T.small, color: ink }}>
-              The vineyards and the background layer both show {layerLabel(activeLayer).toLowerCase()}. Outline lets the layer show through the blocks.
-            </span>
-            <button type="button" onClick={() => onVineyardOutlineChange?.(true)} className="tx-link" style={{ ...linkButton, alignSelf: 'flex-start' }}>
-              Switch to outline
-            </button>
-          </div>
-        )}
         <div style={{ marginTop: 10 }}>
           <VineyardLegend themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} scope={vineyardScope} />
         </div>
@@ -294,6 +283,15 @@ function VineyardLegend({ themeId, values, outline, scope }) {
       </div>
     );
   }
+  if (themeId === 'hidden') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ ...T.small }}>{VINEYARD_THEMES.hidden.description}</div>
+        {/* Nothing to hover on the wide view while hidden */}
+        {scope === 'winery' && <HighlightRows scope={scope} />}
+      </div>
+    );
+  }
   if (themeId === 'none') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -320,8 +318,14 @@ function VineyardLegend({ themeId, values, outline, scope }) {
 function HighlightRows({ scope }) {
   return (
     <>
-      <LegendRow swatch={<StripeSwatch />}>Hovered or open vineyard</LegendRow>
-      {scope === 'winery' && <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_WHITE} edge />}>This winery&rsquo;s vineyards</LegendRow>}
+      {scope === 'winery' ? (
+        <>
+          <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_WHITE} edge />}>This winery&rsquo;s vineyards</LegendRow>
+          <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_WHITE} edge thick />}>Hovered or open vineyard</LegendRow>
+        </>
+      ) : (
+        <LegendRow swatch={<StripeSwatch />}>Hovered vineyard</LegendRow>
+      )}
     </>
   );
 }
@@ -329,6 +333,7 @@ function HighlightRows({ scope }) {
 function ThemeSwatches({ themeId, values, outline }) {
   let colors;
   if (themeId === 'ownership') colors = [VINEYARD_PALETTE[0], VINEYARD_PALETTE[1], VINEYARD_PALETTE[2]];
+  else if (themeId === 'hidden') colors = [];
   else if (themeId === 'none') colors = [VINEYARD_THEMES.none.paint];
   else colors = vineyardThemeLegend(themeId, values).items.slice(0, 3).map((it) => it.color);
   return (
@@ -502,11 +507,11 @@ function StripeSwatch() {
   );
 }
 
-function LineSwatch({ color, edge = false }) {
+function LineSwatch({ color, edge = false, thick = false }) {
   return (
     <span style={{
       width: 12, height: 12, flexShrink: 0, borderRadius: 3, boxSizing: 'border-box',
-      border: `2px solid ${color}`, boxShadow: edge ? `0 0 0 1px ${alpha(TOKENS.ink, 0.25)}` : 'none',
+      border: `${thick ? 3.5 : 2}px solid ${color}`, boxShadow: edge ? `0 0 0 1px ${alpha(TOKENS.ink, 0.25)}` : 'none',
     }} />
   );
 }

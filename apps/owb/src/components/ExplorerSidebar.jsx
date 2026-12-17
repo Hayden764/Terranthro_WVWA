@@ -692,12 +692,13 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                         tabIndex={0}
                         aria-expanded={isExpanded}
                         className="tx-row"
-                        onClick={() => { setExpandedGroupKey(isExpanded ? null : group.key); onViewAllVineyards?.(group.features); }}
+                        // Only opening a card moves the camera; closing it leaves the map where it is
+                        onClick={() => { setExpandedGroupKey(isExpanded ? null : group.key); if (!isExpanded) onViewAllVineyards?.(group.features); }}
                         onKeyDown={(e) => {
                           if (e.key !== 'Enter' && e.key !== ' ') return;
                           e.preventDefault();
                           setExpandedGroupKey(isExpanded ? null : group.key);
-                          onViewAllVineyards?.(group.features);
+                          if (!isExpanded) onViewAllVineyards?.(group.features);
                         }}
                         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px 8px', cursor: 'pointer' }}
                       >

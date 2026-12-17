@@ -431,7 +431,6 @@ const LISTING_LAYER_ORDER = [
   'vineyards-selected-fill',
   'vineyards-selected-line',
   'vineyards-hovered-fill',
-  'vineyards-focused-stripes',
   'vineyards-focused-line',
   'vineyards-hovered-line',
   'listings-unclustered',
@@ -703,7 +702,10 @@ function setVineyardOutlineOpacity(map, opacity) {
 
 function setVineyardReferenceSoftFocus(map, isSoftFocused) {
   // A selected winery is its own highlight; the statewide specks would compete.
-  setVineyardOverviewStrength(map, isSoftFocused ? 0.12 : 1);
+  // Fully off, not just faint: zooming out to frame a spread-out winery crosses
+  // below zoom 11.8 where these thick strokes take over, and even a faint
+  // stroke there made the neighbours read brighter than their 9% fills.
+  setVineyardOverviewStrength(map, isSoftFocused ? 0 : 1);
   // Identity-color fill: keep the palette clearly visible when bright. With one
   // winery selected the neighbours drop to a whisper — still readable as "there
   // is a vineyard here", but with no hue left to compete with the selection.
@@ -760,6 +762,11 @@ function setVineyardReferenceSoftFocus(map, isSoftFocused) {
   if (map.getLayer('vineyards-linked-fill')) {
     map.setPaintProperty('vineyards-linked-fill', 'fill-color', linkedFillColor);
     map.setPaintProperty('vineyards-linked-fill', 'fill-opacity', linkedFillOpacity);
+  }
+  // Inside a winery the vineyard view has no fills at all: a hovered card is
+  // marked by its outline alone. Outside (e.g. the touch preview) it keeps its stripes.
+  if (map.getLayer('vineyards-hovered-fill')) {
+    map.setPaintProperty('vineyards-hovered-fill', 'fill-opacity', isSoftFocused ? 0 : 0.9);
   }
   if (map.getLayer('vineyards-reference-hover-line')) {
     map.setPaintProperty('vineyards-reference-hover-line', 'line-width', hoverLineWidth);
@@ -824,6 +831,29 @@ function applyVineyardEmphasis(map, { scope, filtersActive }) {
   }
 }
 
+// The statewide ("reference") vineyard layers: everything except the open
+// winery's own vineyards (vineyards-selected/-hovered/-focused). The "Hidden"
+// theme switches these off. Filter matches (vineyards-matched-*) stay, since a
+// filter is an explicit request to see those vineyards; vineyards-outline-line
+// is handled by the outline-mode effect.
+const REFERENCE_VINEYARD_LAYERS = [
+  'vineyards-overview-line',
+  'vineyards-reference-fill',
+  'vineyards-theme-line',
+  'vineyards-reference-passive-fill',
+  'vineyards-linked-fill',
+  'vineyards-linked-line',
+  'vineyards-reference-hover-stripes',
+  'vineyards-reference-hover-line',
+  'vineyards-passive-hover-line',
+];
+
+function hideReferenceVineyards(map) {
+  for (const layerId of REFERENCE_VINEYARD_LAYERS) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, 'visibility', 'none');
+  }
+}
+
 function setVineyardVisualizationVisibility(map, isVisible) {
   const visibility = isVisible ? 'visible' : 'none';
   const vineyardLayerIds = [
@@ -841,7 +871,6 @@ function setVineyardVisualizationVisibility(map, isVisible) {
     'vineyards-selected-fill',
     'vineyards-selected-line',
     'vineyards-hovered-fill',
-    'vineyards-focused-stripes',
     'vineyards-focused-line',
     'vineyards-hovered-line',
   ];
@@ -1903,14 +1932,6 @@ const WVWAMap = forwardRef(function WVWAMap({
           map.setLayoutProperty('vineyards-selected-fill', 'visibility', 'visible');
         if (map.getLayer('vineyards-selected-line'))
           map.setLayoutProperty('vineyards-selected-line', 'visibility', 'visible');
-        const VINE_FILL = [
-          { delay:   0, value: 0.95 },
-          { delay: 200, value: 0.04 },
-          { delay: 380, value: 0.95 },
-          { delay: 560, value: 0.04 },
-          { delay: 740, value: 0.95 },
-          { delay: 920, value: 0.95 },  // settle at layer default (identity color)
-        ];
         const VINE_LINE = [
           { delay:   0, value: 1.0 },
           { delay: 200, value: 0.06 },
@@ -1919,7 +1940,6 @@ const WVWAMap = forwardRef(function WVWAMap({
           { delay: 740, value: 1.0 },
           { delay: 920, value: 0.9 },  // settle at layer default
         ];
-        blinkMapLayer(map, 'vineyards-selected-fill', 'fill-opacity', VINE_FILL);
         blinkMapLayer(map, 'vineyards-selected-line', 'line-opacity', VINE_LINE);
       });
     },
@@ -1946,14 +1966,6 @@ const WVWAMap = forwardRef(function WVWAMap({
             map.setLayoutProperty('vineyards-selected-fill', 'visibility', 'visible');
           if (map.getLayer('vineyards-selected-line'))
             map.setLayoutProperty('vineyards-selected-line', 'visibility', 'visible');
-          const VINE_FILL = [
-            { delay:   0, value: 0.95 },
-            { delay: 200, value: 0.04 },
-            { delay: 380, value: 0.95 },
-            { delay: 560, value: 0.04 },
-            { delay: 740, value: 0.95 },
-            { delay: 920, value: 0.95 },
-          ];
           const VINE_LINE = [
             { delay:   0, value: 1.0 },
             { delay: 200, value: 0.06 },
@@ -1962,7 +1974,6 @@ const WVWAMap = forwardRef(function WVWAMap({
             { delay: 740, value: 1.0 },
             { delay: 920, value: 0.9 },
           ];
-          blinkMapLayer(map, 'vineyards-selected-fill', 'fill-opacity', VINE_FILL);
           blinkMapLayer(map, 'vineyards-selected-line', 'line-opacity', VINE_LINE);
         });
       } else {
@@ -2188,8 +2199,9 @@ const WVWAMap = forwardRef(function WVWAMap({
     );
     const vineyardsVisible = listingFilterMode !== LISTING_FILTER_MODES.noVineyardsVisualized;
     setVineyardVisualizationVisibility(map, vineyardsVisible);
+    if (vineyardTheme === 'hidden') hideReferenceVineyards(map);
     // Vineyard/listing soft-focus is owned by the vineyardScope authority effect below.
-  }, [selectedListing, mapLoaded, introComplete, markersVisible, listingFilterMode, activeLayer]);
+  }, [selectedListing, mapLoaded, introComplete, markersVisible, listingFilterMode, activeLayer, vineyardTheme]);
 
   // ── Single authority for vineyard + listing emphasis ─────────────────
   // `vineyardScope` comes straight from the sidebar's current page level, so
@@ -2212,16 +2224,17 @@ const WVWAMap = forwardRef(function WVWAMap({
     if (!map || !mapLoaded) return;
     vineyardOutlineOnly.set(map, vineyardOutline);
     runWhenStyleReady(map, () => {
-      const vineyardsVisible = listingFilterMode !== LISTING_FILTER_MODES.noVineyardsVisualized;
+      const vineyardsVisible = listingFilterMode !== LISTING_FILTER_MODES.noVineyardsVisualized
+        && vineyardTheme !== 'hidden';
       if (map.getLayer('vineyards-outline-line')) {
         map.setLayoutProperty('vineyards-outline-line', 'visibility', vineyardOutline && vineyardsVisible ? 'visible' : 'none');
       }
       if (map.getLayer('vineyards-theme-line')) {
-        map.setLayoutProperty('vineyards-theme-line', 'visibility', vineyardOutline ? 'none' : 'visible');
+        map.setLayoutProperty('vineyards-theme-line', 'visibility', vineyardOutline || !vineyardsVisible ? 'none' : 'visible');
       }
       applyVineyardEmphasis(map, { scope: vineyardScope, filtersActive });
     });
-  }, [vineyardOutline, listingFilterMode, vineyardScope, filtersActive, mapLoaded]);
+  }, [vineyardOutline, listingFilterMode, vineyardScope, filtersActive, mapLoaded, vineyardTheme]);
   const listingFilterModeRef = useRef(LISTING_FILTER_MODES.allWineries);
   const vineyardRecidSetRef = useRef(new Map());
 
@@ -3101,15 +3114,16 @@ const WVWAMap = forwardRef(function WVWAMap({
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
         });
-        // Selected fill shows the vineyard's TRUE identity color at full strength
-        // so it pops when the winery-scope neighbor-dim hushes everything else.
+        // The open winery's vineyards are drawn as white outlines only, so the
+        // ground (elevation, slope, aspect, soils…) shows through the blocks.
+        // The fill layer stays, transparent, because many writers reference it.
         map.addLayer({
           id: 'vineyards-selected-fill',
           type: 'fill',
           source: 'vineyards-selected',
           paint: {
             'fill-color': buildVineyardFillColorExpression(),
-            'fill-opacity': 0.95,
+            'fill-opacity': 0,
           },
         });
         // Any overlay (soils, bedrock, topography, climate) switched on before
@@ -3129,7 +3143,7 @@ const WVWAMap = forwardRef(function WVWAMap({
         addOutlineLayer(map, {
           id: 'vineyards-hovered-line', source: 'vineyards-hovered',
           color: ['case', ['boolean', ['get', 'polygon_hover'], false], '#F5C518', VINEYARD_OUTLINE_WHITE],
-          width: ['case', ['boolean', ['get', 'polygon_hover'], false], 5, 3],
+          width: ['case', ['boolean', ['get', 'polygon_hover'], false], 5, 4.5],
         });
 
         // The one vineyard opened on the winery page (expanded card or a map
@@ -3138,8 +3152,9 @@ const WVWAMap = forwardRef(function WVWAMap({
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
         });
-        addStripeLayer(map, { id: 'vineyards-focused-stripes', source: 'vineyards-focused' });
-        addOutlineLayer(map, { id: 'vineyards-focused-line', source: 'vineyards-focused', color: VINEYARD_OUTLINE_WHITE, width: 3 });
+        // Outline only (no stripes) so the terrain inside the blocks stays readable;
+        // the thicker line is what sets it apart from the winery's other vineyards.
+        addOutlineLayer(map, { id: 'vineyards-focused-line', source: 'vineyards-focused', color: VINEYARD_OUTLINE_WHITE, width: 4.5 });
 
       } catch (e) {
         console.warn('WVWAMap: failed to load Adelsheim vineyard polygons', e);
@@ -3638,7 +3653,6 @@ const WVWAMap = forwardRef(function WVWAMap({
       'vineyards-selected-fill',
       'vineyards-selected-line',
       'vineyards-hovered-fill',
-      'vineyards-focused-stripes',
       'vineyards-focused-line',
       'vineyards-hovered-line',
     ];

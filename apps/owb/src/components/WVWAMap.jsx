@@ -23,9 +23,8 @@ import { EARTH_LAYER_TYPES, TERROIR_CLASS_COLORS, isEarthLayer } from '../config
 import { CLIMATE_MAP_LAYERS, VINTAGE_LAST_YEAR, climateLegend, isClimateMapLayer } from '../config/climateMapConfig';
 import { VINEYARD_THEMES, overlayContrastColor } from '../config/vineyardThemes';
 import { placeBelowVineyards } from '../lib/mapLayerOrder';
-import { REGION_CAMERA } from '../config/avaCameraConfig';
 import { ASSOCIATION, REGION_BOUNDARY_FILE } from '../config/regionConfig';
-import { FLY_PRESETS, flyToAva, flyToCoords, flyToVineyardBounds, flyToWillamette, flyToIntro, WV_BOUNDS } from '../config/flyTo';
+import { FLY_PRESETS, flyToAva, flyToCoords, flyToVineyardBounds, flyToWillamette, flyToIntro, regionCamera, WV_BOUNDS } from '../config/flyTo';
 import { alpha, border, crimson, ink, MAP_GLASS, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { buildOutsideMask, getVineyardFeatureBounds } from '../lib/vineyardBounds';
 import {
@@ -1906,12 +1905,7 @@ const WVWAMap = forwardRef(function WVWAMap({
           map.setPaintProperty(layerId, prop, 0);
         }
       }
-      map.jumpTo({
-        center:  [REGION_CAMERA.lng, REGION_CAMERA.lat],
-        zoom:    REGION_CAMERA.zoom,
-        pitch:   REGION_CAMERA.pitch,
-        bearing: REGION_CAMERA.bearing,
-      });
+      map.jumpTo(regionCamera(map));
       setIntroComplete(true);
       setMarkersVisible(true);
     },

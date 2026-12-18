@@ -97,6 +97,34 @@ export const OREGON_OVERVIEW_CAMERA = {
   bearing: 0,
 };
 
+/**
+ * The statewide camera for this map's size. REGION_CAMERA's zoom is tuned for
+ * a desktop window; on a narrower map (a phone) that crops the state, so zoom
+ * out until the whole of Oregon fits. Never zooms in past REGION_CAMERA, so
+ * desktop keeps its tuned frame.
+ *
+ * @param {maplibregl.Map} map
+ * @returns {{ center: [number, number], zoom: number, pitch: number, bearing: number }}
+ */
+export function regionCamera(map) {
+  const cam = {
+    center:  [REGION_CAMERA.lng, REGION_CAMERA.lat],
+    zoom:    REGION_CAMERA.zoom,
+    pitch:   REGION_CAMERA.pitch ?? 20,
+    bearing: REGION_CAMERA.bearing ?? 0,
+  };
+  if (!map) return cam;
+  let fit = null;
+  try {
+    // Top padding clears the on-map key pills; the tilt pushes the far (north)
+    // edge back a little, which the extra top padding also absorbs.
+    fit = map.cameraForBounds(WV_BOUNDS, { padding: { top: 64, bottom: 20, left: 14, right: 14 } });
+  } catch { /* map not sized yet */ }
+  if (!fit || !Number.isFinite(fit.zoom) || fit.zoom >= cam.zoom) return cam;
+  const c = fit.center;
+  return { ...cam, center: Array.isArray(c) ? c : [c.lng, c.lat], zoom: fit.zoom };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Navigation functions
 // ─────────────────────────────────────────────────────────────────────────────
@@ -185,13 +213,7 @@ export function flyToVineyardBounds(map, features) {
  */
 export function flyToWillamette(map) {
   if (!map) return;
-  map.flyTo({
-    center:  [REGION_CAMERA.lng, REGION_CAMERA.lat],
-    zoom:    REGION_CAMERA.zoom,
-    pitch:   REGION_CAMERA.pitch   ?? 35,
-    bearing: REGION_CAMERA.bearing ?? 0,
-    ...FLY_PRESETS.ava,
-  });
+  map.flyTo({ ...regionCamera(map), ...FLY_PRESETS.ava });
 }
 
 /**
@@ -221,22 +243,19 @@ export function flyToWillametteOverview(map) {
 export function flyToIntro(map, { onComplete } = {}) {
   if (!map) return;
 
-  // Leg 1: fly from globe to Oregon state overview
+  // Leg 1: fly from globe to Oregon state overview (a little wider than the
+  // final frame, so leg 2 still settles in even on a small screen)
+  const finalCam = regionCamera(map);
   map.flyTo({
     ...OREGON_OVERVIEW_CAMERA,
+    zoom: Math.min(OREGON_OVERVIEW_CAMERA.zoom, finalCam.zoom - 0.4),
     ...FLY_PRESETS.introLeg1,
   });
 
   // Leg 2: after leg 1 ends, pause 1 s then fly into the Willamette Valley
   map.once('moveend', () => {
     setTimeout(() => {
-      map.flyTo({
-        center:  [REGION_CAMERA.lng, REGION_CAMERA.lat],
-        zoom:    REGION_CAMERA.zoom,
-        pitch:   REGION_CAMERA.pitch,
-        bearing: REGION_CAMERA.bearing,
-        ...FLY_PRESETS.introLeg2,
-      });
+      map.flyTo({ ...regionCamera(map), ...FLY_PRESETS.introLeg2 });
       if (onComplete) map.once('moveend', onComplete);
     }, 1000);
   });

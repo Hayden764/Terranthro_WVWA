@@ -27,6 +27,10 @@ soils tiles: coarse geometry for zooms 4–7, finer for 8–10 (the map overzoom
 beyond that — 800m data has nothing more to show). Keep low-zoom tiles small:
 unsieved/unsimplified bands made 7–11 MB tiles that killed the WebGL context.
 
+Every band is clipped to the Oregon outline the map draws
+(apps/owb/public/data/oregon_boundary.geojson), so the colours stop at the
+state line instead of filling PRISM's rectangular crop into WA, ID, NV and CA.
+
 Output goes to data-pipeline/data/tiles/climate-*.pmtiles and, with --public, is
 also copied to public/tiles/ for local dev (both gitignored). Upload for
 production alongside soils/geology (R2 bucket terranthro-cogs, prefix earth/).
@@ -55,6 +59,7 @@ ROOT = Path(__file__).resolve().parent / ".."
 PRISM_DIR = ROOT / "data" / "climate" / "prism" / "monthly"
 OUT_DIR = ROOT / "data" / "tiles"
 REPO_PUBLIC_TILES = ROOT / ".." / "apps" / "wvwa" / "public" / "tiles"
+OREGON_BOUNDARY = ROOT / ".." / "apps" / "owb" / "public" / "data" / "oregon_boundary.geojson"
 
 GDD_MONTHS = range(4, 11)
 NORMAL = (1991, 2020)
@@ -127,8 +132,25 @@ def upsample(grid, profile):
     return out, np.isfinite(out), transform
 
 
-def band_features(values, valid, transform, edges, props_for, sieve_px, tol):
-    """Classify into bins by `edges`, sieve speckles, polygonise, collect per bin."""
+def load_oregon():
+    """The state outline as one (multi)polygon, prepared for repeated clipping."""
+    with open(OREGON_BOUNDARY) as f:
+        fc = json.load(f)
+    geom = shapely.make_valid(shapely.union_all([shape(ft["geometry"]) for ft in fc["features"]]))
+    shapely.prepare(geom)
+    return geom
+
+
+def polygons_only(geom):
+    """A clip can return points/lines along shared edges; keep the polygon parts."""
+    parts = getattr(geom, "geoms", [geom])
+    return [p for g in parts for p in getattr(g, "geoms", [g])
+            if p.geom_type == "Polygon" and not p.is_empty and p.area > 0]
+
+
+def band_features(values, valid, transform, edges, props_for, sieve_px, tol, clip=None):
+    """Classify into bins by `edges`, sieve speckles, polygonise, collect per bin.
+    With `clip`, each bin is cut to that polygon (the Oregon outline)."""
     cls = np.digitize(np.where(valid, values, 0), edges).astype("int16")
     cls[~valid] = -1
     cls = sieve(cls, size=sieve_px, mask=valid)
@@ -146,6 +168,11 @@ def band_features(values, valid, transform, edges, props_for, sieve_px, tol):
             continue
         # shapes() regions of one value never overlap, so a plain collect is a valid dissolve
         geom = MultiPolygon([g for p in polys for g in getattr(p, "geoms", [p])])
+        if clip is not None:
+            parts = polygons_only(shapely.intersection(geom, clip))
+            if not parts:
+                continue
+            geom = MultiPolygon(parts)
         lo = edges[b - 1] if b > 0 else None
         hi = edges[b] if b < len(edges) else None
         feats.append({"type": "Feature", "geometry": mapping(geom),
@@ -206,6 +233,7 @@ def main(copy_public, layers):
     grids, profile = layer_grids(names)
     click.echo(f"grids ready for {', '.join(names)}")
     up = {n: [(upsample(g, profile), e, f) for g, e, f in items] for n, items in grids.items()}
+    oregon = load_oregon()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -214,7 +242,7 @@ def main(copy_public, layers):
             parts = []
             for tier, zmin, zmax, sieve_px, tol in TIERS:
                 feats = [f for (vals, valid, tf), edges, props in up[name]
-                         for f in band_features(vals, valid, tf, edges, props, sieve_px, tol)]
+                         for f in band_features(vals, valid, tf, edges, props, sieve_px, tol, clip=oregon)]
                 src = tmp / f"{name}-{tier}.geojsonl"
                 write_seq(feats, src)
                 part = tmp / f"{name}-{tier}.pmtiles"

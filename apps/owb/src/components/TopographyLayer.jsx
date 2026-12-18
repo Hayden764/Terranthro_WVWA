@@ -7,7 +7,7 @@ import {
   getTopoLayerId,
   TOPO_LAYER_OPACITY,
 } from '../config/topographyConfig';
-import { topoColorExpression, topoVisibleIntervals } from '../config/topoClasses';
+import { topoColorExpression, topoStretchExpression, topoVisibleIntervals } from '../config/topoClasses';
 
 /**
  * Willamette Valley 3m topography (elevation / slope / aspect) from value tiles
@@ -18,6 +18,10 @@ import { topoColorExpression, topoVisibleIntervals } from '../config/topoClasses
  * (no blended fringes at the data edge or where aspect wraps through north).
  *
  * Reports the layer's fixed range via onStats({ min, max, mean, std }).
+ *
+ * `stretch` ([lo, hi]) replaces the stepped bands with the ramp spread over
+ * that range — the vineyard terrain view, so one vineyard's highs and lows
+ * show. Legend selection and custom range are ignored while it is set.
  */
 /*
  * MapLibre 5.21 bug workaround: color-relief sizes its colour-ramp texture with
@@ -35,13 +39,14 @@ function guardColorRamp(map, layerId) {
   styleLayer._createColorRamp = guarded;
 }
 
-const TopographyLayer = ({ map, activeLayer, selected, range, onStats }) => {
+const TopographyLayer = ({ map, activeLayer, selected, range, stretch, onStats }) => {
   const prevLayerRef = useRef(null);
-  const filterRef = useRef({ selected, range });
-  filterRef.current = { selected, range };
+  const filterRef = useRef({ selected, range, stretch });
+  filterRef.current = { selected, range, stretch };
 
-  const colorFor = (layer, { selected: sel, range: rng }) => (
-    topoColorExpression(layer, topoVisibleIntervals(layer, sel, rng), TOPO_LAYER_OPACITY)
+  const colorFor = (layer, { selected: sel, range: rng, stretch: str }) => (
+    (str && topoStretchExpression(layer, str))
+    || topoColorExpression(layer, topoVisibleIntervals(layer, sel, rng), TOPO_LAYER_OPACITY)
   );
 
   useEffect(() => {
@@ -113,9 +118,9 @@ const TopographyLayer = ({ map, activeLayer, selected, range, onStats }) => {
     if (!map || !activeLayer) return;
     const layerId = getTopoLayerId(activeLayer);
     if (!map.getLayer(layerId)) return;
-    map.setPaintProperty(layerId, 'color-relief-color', colorFor(activeLayer, { selected, range }));
+    map.setPaintProperty(layerId, 'color-relief-color', colorFor(activeLayer, { selected, range, stretch }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, activeLayer, selected, range]);
+  }, [map, activeLayer, selected, range, stretch?.[0], stretch?.[1]]);
 
   return null;
 };

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { alpha, border, interactive, interactiveSoft, ink, muted, parchment, MAP_GLASS, TOKENS } from '@terranthro/shared/styles/tokens.js';
-import { VINEYARD_THEMES, NO_DATA_COLOR, vineyardThemeLegend } from '../config/vineyardThemes';
+import { VINEYARD_THEMES, NO_DATA_COLOR, vineyardThemeLegend, overlayContrastColor } from '../config/vineyardThemes';
 import { CLIMATE_MAP_LAYERS, CLIMATE_MAP_GROUPS, VINTAGE_FIRST_YEAR, VINTAGE_LAST_YEAR, isVintageLayer } from '../config/climateMapConfig';
 import { TOPO_LAYER_TYPES } from '../config/topographyConfig';
 import { EARTH_LAYER_TYPES, EARTH_LAYER_IDS } from '../config/earthLayersConfig';
-import { topoRangeLabel } from '../config/topoClasses';
+import { TOPO_CLASSES, topoRangeLabel } from '../config/topoClasses';
 import { legendGroupsFor } from '../lib/legendGroups';
 import { describeLegendSelection } from '../lib/legendSelection';
 import { useVintagePlayback } from './climate/VintageYearControls';
@@ -78,6 +78,7 @@ export default function MapKey({
   onLegendSelectionChange,
   topoRanges = {},
   onTopoRangeChange,
+  terrainStretch = null, // { layer, range } while the open vineyard's terrain view stretches the ramp
 }) {
   const [open, setOpen] = useState(readOpen);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -90,6 +91,8 @@ export default function MapKey({
   const selected = activeLayer ? legendSelection[activeLayer] ?? [] : [];
   const range = activeLayer ? topoRanges[activeLayer] : null;
   const filterText = range ? topoRangeLabel(activeLayer, range) : describeLegendSelection(layerGroups, selected);
+  // Outlines over a background layer take a colour that stands out on it
+  const contrast = vineyardOutline ? overlayContrastColor(activeLayer, vineyardTheme) : null;
   const clearFilter = () => { onLegendSelectionChange?.(activeLayer, []); onTopoRangeChange?.(activeLayer, null); };
 
   const position = isMobile
@@ -101,7 +104,7 @@ export default function MapKey({
     return (
       <div style={{ position: 'absolute', zIndex: 25, display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 'calc(100% - 24px)', ...position }}>
         <Pill onClick={() => setOpen(true)} label={`Map key: vineyards coloured by ${theme.short}, ${vineyardOutline ? 'outline' : 'filled'}. Open the map key.`}>
-          <ThemeSwatches themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} />
+          <ThemeSwatches themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} contrast={contrast} />
           <span style={{ ...T.body, fontWeight: 650 }}>Vineyards</span>
           <span style={T.small}>{theme.short} · {vineyardOutline ? 'outline' : 'filled'}</span>
         </Pill>
@@ -185,7 +188,18 @@ export default function MapKey({
           })}
         </div>
         <div style={{ marginTop: 10 }}>
-          <VineyardLegend themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} scope={vineyardScope} />
+          {contrast ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <LegendRow swatch={<LineSwatch color={contrast} edge />}>
+                Vineyards <span style={{ color: muted }}>· outlined to stand out on {layerLabel(activeLayer).toLowerCase()}</span>
+              </LegendRow>
+              {vineyardScope === 'winery' && (
+                <LegendRow swatch={<LineSwatch color={VINEYARD_OUTLINE_BLUE} thick />}>Open or hovered vineyard</LegendRow>
+              )}
+            </div>
+          ) : (
+            <VineyardLegend themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} scope={vineyardScope} />
+          )}
         </div>
       </Section>
 
@@ -250,7 +264,9 @@ export default function MapKey({
         {activeLayer && !pickerOpen && (
           <>
             {isVintageLayer(activeLayer) && <VintageStepper year={climateYear} onChange={onClimateYearChange} large={isMobile} />}
-            {range ? (
+            {terrainStretch?.layer === activeLayer ? (
+              <StretchLegend layerId={activeLayer} range={terrainStretch.range} />
+            ) : range ? (
               <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ ...T.small, color: ink }}>Custom range: <strong style={{ fontWeight: 650 }}>{filterText}</strong></span>
                 <button type="button" onClick={clearFilter} className="tx-link" style={linkButton}>Show all</button>
@@ -267,6 +283,27 @@ export default function MapKey({
           </>
         )}
       </Section>
+    </div>
+  );
+}
+
+/* ─── Terrain view: ramp stretched over the open vineyard ─────────────── */
+
+function StretchLegend({ layerId, range }) {
+  const cfg = TOPO_CLASSES[layerId];
+  const colors = cfg.groups.flatMap((g) => g.bands).map((b) => b.color);
+  const [lo, hi] = range;
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ ...T.small, color: ink, marginBottom: 4 }}>
+        Colours stretched over the open vineyard, lowest to highest
+        {layerId === 'slope' ? ' (middle 80% of its slopes)' : ''}
+      </div>
+      <div aria-hidden="true" style={{ height: 10, borderRadius: 3, background: `linear-gradient(to right, ${colors.join(', ')})`, border: `1px solid ${border}` }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', ...T.small, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+        <span>{lo.toLocaleString()}{cfg.unit === 'ft' ? ' ft' : cfg.unit}</span>
+        <span>{hi.toLocaleString()}{cfg.unit === 'ft' ? ' ft' : cfg.unit}</span>
+      </div>
     </div>
   );
 }
@@ -330,9 +367,10 @@ function HighlightRows({ scope }) {
   );
 }
 
-function ThemeSwatches({ themeId, values, outline }) {
+function ThemeSwatches({ themeId, values, outline, contrast }) {
   let colors;
-  if (themeId === 'ownership') colors = [VINEYARD_PALETTE[0], VINEYARD_PALETTE[1], VINEYARD_PALETTE[2]];
+  if (contrast) colors = [contrast];
+  else if (themeId === 'ownership') colors = [VINEYARD_PALETTE[0], VINEYARD_PALETTE[1], VINEYARD_PALETTE[2]];
   else if (themeId === 'hidden') colors = [];
   else if (themeId === 'none') colors = [VINEYARD_THEMES.none.paint];
   else colors = vineyardThemeLegend(themeId, values).items.slice(0, 3).map((it) => it.color);

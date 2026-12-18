@@ -403,7 +403,7 @@ function fmtElevRange(min, max) {
   return lo === hi ? `${lo.toLocaleString()} ft` : `${lo.toLocaleString()}–${hi.toLocaleString()} ft`;
 }
 
-function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focusedVineyard, onBack, onVineyardHover, onVineyardSelect, onViewAllVineyards, onParcelClick }) {
+function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focusedVineyard, onBack, onVineyardHover, onVineyardSelect, onViewAllVineyards, onParcelClick, activeLayer, onLayerChange }) {
   const [expandedGroupKey, setExpandedGroupKey] = useState(null);
   const [hoveredGroup, setHoveredGroup] = useState(null);
   const [sourcedFrom, setSourcedFrom] = useState([]);
@@ -592,6 +592,15 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                     onVineyardHover?.(null);
                   } : null;
 
+                  // Elevation / Aspect / Slope tiles switch that terrain layer on (or
+                  // off again). It replaces any other background layer, and the map
+                  // greys out everything outside the open vineyard while it is on.
+                  const terrainToggle = (layer, label) => (onLayerChange ? {
+                    onClick: (e) => { e.stopPropagation(); onLayerChange(activeLayer === layer ? null : layer); },
+                    active: activeLayer === layer,
+                    title: activeLayer === layer ? `Hide ${label} on the map` : `Show ${label} on the map`,
+                  } : {});
+
                   const terroirChips = [
                     // Top-left: Polygons (clickable: opens the list)
                     {
@@ -608,6 +617,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                       label: 'Elevation',
                       value: fmtElevRange(groupTopoStats?.elev_min, groupTopoStats?.elev_max) || '—',
                       subValue: groupTopoStats?.elev_min != null ? 'lowest to highest point' : null,
+                      ...terrainToggle('elevation', 'elevation'),
                       tone: 'parchment',
                       glow: false,
                     },
@@ -623,6 +633,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                           : facing.points > 1 ? `mostly ${facing.mostly.join(', ')}`
                           : facing.count > 1 ? `all ${facing.count} polygons`
                           : 'one polygon',
+                        ...terrainToggle('aspect', 'aspect'),
                         aside: groupTopoStats ? (
                           <AspectCompass
                             polygons={groupTopoStats.polygons}
@@ -653,6 +664,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                         />
                       ) : null,
                       subValue: groupTopoStats?.slope_max != null ? `steepest ${Math.round(groupTopoStats.slope_max)}°` : null,
+                      ...terrainToggle('slope', 'slope'),
                       tone: 'green',
                       glow: true,
                     },
@@ -2354,6 +2366,8 @@ export default function ExplorerSidebar({
                 onVineyardSelect={onVineyardSelect}
                 onViewAllVineyards={onViewAllVineyards}
                 onParcelClick={handleParcelClick}
+                activeLayer={activeLayer}
+                onLayerChange={onLayerChange}
               />
             )}
           </div>

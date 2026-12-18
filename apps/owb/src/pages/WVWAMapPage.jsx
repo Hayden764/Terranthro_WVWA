@@ -232,6 +232,21 @@ export default function WVWAMapPage() {
   const [vineyardRecidSet, setVineyardRecidSet]     = useState(() => new Map());
   const [vineyardTheme, setVineyardTheme]           = useState('ownership');
   const [vineyardOutline, setVineyardOutline]       = useState(false); // outline-only vineyards
+  // Turning a background layer on switches vineyards to outlines (in a colour
+  // that contrasts with the layer) so the layer shows through; turning it off
+  // puts back whatever the user had. Switching between layers changes nothing,
+  // and the user can still pick Filled while a layer is on.
+  const outlineBeforeLayerRef = useRef(null);
+  const [terrainStretch, setTerrainStretch]         = useState(null); // { layer, range } from WVWAMap
+  useEffect(() => {
+    if (activeLayer && outlineBeforeLayerRef.current === null) {
+      outlineBeforeLayerRef.current = vineyardOutline;
+      setVineyardOutline(true);
+    } else if (!activeLayer && outlineBeforeLayerRef.current !== null) {
+      setVineyardOutline(outlineBeforeLayerRef.current);
+      outlineBeforeLayerRef.current = null;
+    }
+  }, [activeLayer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showTastingRooms, setShowTastingRooms]     = useState(false); // off until switched on in the map key
   // Vineyard a map click landed on, so the sidebar opens that one rather than
   // the winery's first. Bumped with a nonce so re-clicking the same vineyard
@@ -384,6 +399,7 @@ export default function WVWAMapPage() {
             // Push-only callbacks
             onListingsLoaded={setListings}
             onTopoStatsChange={setTopoStats}
+            onTerrainStretchChange={setTerrainStretch}
             onParcelTopoStatsChange={setParcelTopoStats}
             onSelectedVineyardsChange={setSelectedVineyards}
             onInsideIdsChange={setInsideIds}
@@ -415,6 +431,7 @@ export default function WVWAMapPage() {
               onLegendSelectionChange={setLayerSelection}
               topoRanges={topoRanges}
               onTopoRangeChange={setTopoRange}
+              terrainStretch={terrainStretch}
             />
           )}
         </div>

@@ -92,3 +92,32 @@ export function vineyardThemeLegend(themeId, values) {
   const showNoData = theme.noData !== false && (!isCategorical || values?.missing !== false);
   return { items, showNoData };
 }
+
+// ── Contrasting vineyard outlines over a background layer ─────────────────
+// Turning on a background layer switches the vineyards to outlines (see
+// WVWAMapPage); while it is on, the outlines take a colour that layer's ramp
+// never uses, so they stand out everywhere on it. Only the themes whose colour
+// carries no data change colour: Naming keeps its green / yellow / red.
+const MAGENTA = '#FF2BD6';
+const CYAN = '#00E5FF';
+const LIME = '#39FF14';
+const OVERLAY_CONTRAST_COLORS = {
+  elevation: MAGENTA,   // blues, greens, tan, grey, white
+  slope: CYAN,          // green → yellow → red
+  aspect: '#111111',    // a full hue wheel: only black is missing
+  soils: MAGENTA,       // earthy reds, teals, ochres, greens
+  geology: MAGENTA,
+  gdd_normal: CYAN,     // beige → oranges → browns
+  gdd_vintage: LIME,    // blue ↔ red anomalies
+  gdd_warming: LIME,
+  ppt_annual: MAGENTA,  // pale → deep teal
+  ppt_harvest: MAGENTA,
+  ppt_vintage: MAGENTA, // brown ↔ teal
+};
+const CONTRAST_THEMES = new Set(['ownership', 'none', 'hidden']);
+
+/** The outline colour for vineyards over `layerId`, or null to keep the theme's own. */
+export function overlayContrastColor(layerId, themeId) {
+  if (!layerId || !CONTRAST_THEMES.has(themeId)) return null;
+  return OVERLAY_CONTRAST_COLORS[layerId] ?? '#FFFFFF';
+}

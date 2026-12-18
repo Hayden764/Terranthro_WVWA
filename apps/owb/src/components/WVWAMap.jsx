@@ -21,13 +21,13 @@ import HoverPill from './map/HoverPill';
 import { REGION_AVAS, TOPO_LAYER_TYPES } from '../config/topographyConfig';
 import { EARTH_LAYER_TYPES, TERROIR_CLASS_COLORS, isEarthLayer } from '../config/earthLayersConfig';
 import { CLIMATE_MAP_LAYERS, VINTAGE_LAST_YEAR, climateLegend, isClimateMapLayer } from '../config/climateMapConfig';
-import { VINEYARD_THEMES } from '../config/vineyardThemes';
+import { VINEYARD_THEMES, overlayContrastColor } from '../config/vineyardThemes';
 import { placeBelowVineyards } from '../lib/mapLayerOrder';
 import { REGION_CAMERA } from '../config/avaCameraConfig';
 import { ASSOCIATION, REGION_BOUNDARY_FILE } from '../config/regionConfig';
 import { FLY_PRESETS, flyToAva, flyToCoords, flyToVineyardBounds, flyToWillamette, flyToIntro, WV_BOUNDS } from '../config/flyTo';
 import { alpha, border, crimson, ink, MAP_GLASS, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
-import { getVineyardFeatureBounds } from '../lib/vineyardBounds';
+import { buildOutsideMask, getVineyardFeatureBounds } from '../lib/vineyardBounds';
 import {
   buildPassiveReferenceVineyardFilter,
 } from '../lib/datasetFilters';
@@ -1761,6 +1761,7 @@ const WVWAMap = forwardRef(function WVWAMap({
   // Push-only callbacks (WVWAMap notifies parent of derived state)
   onListingsLoaded,
   onTopoStatsChange,
+  onTerrainStretchChange,
   onParcelTopoStatsChange,
   onSelectedVineyardsChange,
   onInsideIdsChange,
@@ -1814,6 +1815,8 @@ const WVWAMap = forwardRef(function WVWAMap({
   ));
   const isTouchRef = useRef(isTouch);
   const [previewVineyard, setPreviewVineyard] = useState(null); // { name, winery, listing }
+  // The vineyard open in the winery panel (its card is expanded), or []
+  const [focusedVineyardFeatures, setFocusedVineyardFeatures] = useState([]);
   const [devLayerToggles, setDevLayerToggles] = useState(DEV_LAYER_DEFAULTS);
 
   // When controlled props are provided, sync internal state to them
@@ -2045,6 +2048,7 @@ const WVWAMap = forwardRef(function WVWAMap({
     // Called by ExplorerSidebar when a vineyard card opens (features) or closes (null)
     focusVineyards(features) {
       const map = mapRef.current;
+      setFocusedVineyardFeatures(features || []);
       const src = map?.getSource('vineyards-focused');
       if (!src) return;
       src.setData({ type: 'FeatureCollection', features: features || [] });
@@ -2089,6 +2093,63 @@ const WVWAMap = forwardRef(function WVWAMap({
     setHoveredVineyards(mapRef.current, []);
     setPreviewVineyard(null);
   }, [previewVineyard]);
+
+  // ── 360° orbit ───────────────────────────────────────────────────────
+  // Frames the vineyards at a steep pitch, then turns the camera once around
+  // them over ORBIT_MS. Any pointer, wheel or touch on the map stops it, as does
+  // leaving the winery.
+  const ORBIT_MS = 30000;
+  const orbitRef = useRef(null); // { raf, cleanup } while orbiting
+  const [orbiting, setOrbiting] = useState(false);
+
+  const stopOrbit = useCallback(() => {
+    const o = orbitRef.current;
+    if (o) {
+      if (o.raf) cancelAnimationFrame(o.raf);
+      o.cleanup();
+      orbitRef.current = null;
+    }
+    setOrbiting(false);
+  }, []);
+
+  const startOrbit = useCallback((features) => {
+    const map = mapRef.current;
+    if (!map || !features?.length) return;
+    stopOrbit();
+    const bounds = getVineyardFeatureBounds(features);
+    if (!bounds) return;
+    const [[w, s], [e, n]] = bounds;
+    const fit = map.cameraForBounds(bounds, { padding: { top: 90, bottom: 90, left: 70, right: 70 } });
+    const zoom = Math.min(fit?.zoom ?? 15, features.length === 1 ? 16.2 : 15.6);
+
+    const token = {};
+    const canvas = map.getCanvasContainer();
+    const interrupt = () => { if (orbitRef.current === token) stopOrbit(); };
+    const events = ['mousedown', 'wheel', 'touchstart', 'keydown'];
+    events.forEach((ev) => canvas.addEventListener(ev, interrupt, { passive: true }));
+    token.cleanup = () => events.forEach((ev) => canvas.removeEventListener(ev, interrupt));
+    orbitRef.current = token;
+    setOrbiting(true);
+
+    map.easeTo({ center: [(w + e) / 2, (s + n) / 2], zoom, pitch: 62, duration: 1600, essential: true });
+    map.once('moveend', () => {
+      if (orbitRef.current !== token) return;
+      const t0 = performance.now();
+      const b0 = map.getBearing();
+      const frame = (now) => {
+        if (orbitRef.current !== token) return;
+        const t = Math.min(1, (now - t0) / ORBIT_MS);
+        map.setBearing(b0 + 360 * t);
+        if (t >= 1) { stopOrbit(); return; }
+        token.raf = requestAnimationFrame(frame);
+      };
+      token.raf = requestAnimationFrame(frame);
+    });
+  }, [stopOrbit]);
+
+  // Leaving the winery (or the page) ends an orbit
+  useEffect(() => { if (!selectedListing) stopOrbit(); }, [selectedListing, stopOrbit]);
+  useEffect(() => stopOrbit, [stopOrbit]);
 
   // Frame every parcel passed in. Shared by the sidebar's "View all vineyards"
   // button, the on-map winery badge and the imperative viewAllVineyards handle.
@@ -2419,6 +2480,56 @@ const WVWAMap = forwardRef(function WVWAMap({
 
   const isClimateActive = isClimateMapLayer(activeLayer);
   const isTopoActive    = ['elevation', 'slope', 'aspect'].includes(activeLayer);
+
+  // ── Vineyard terrain view ─────────────────────────────────────────────
+  // The open vineyard's own range for the active terrain layer, from its 1m
+  // lidar stats: elevation lowest → highest point, slope 10th → 90th
+  // percentile. The terrain ramp is stretched over it (TopographyLayer).
+  const terrainStretch = useMemo(() => {
+    if (!focusedVineyardFeatures.length || !['elevation', 'slope'].includes(activeLayer)) return null;
+    const rows = focusedVineyardFeatures.map((f) => parcelTopoStats?.[f.properties?.id]).filter(Boolean);
+    const [loKey, hiKey] = activeLayer === 'elevation'
+      ? ['elevation_min_ft', 'elevation_max_ft'] : ['slope_p10_deg', 'slope_p90_deg'];
+    const los = rows.map((r) => r[loKey]).filter((v) => v != null);
+    const his = rows.map((r) => r[hiKey]).filter((v) => v != null);
+    if (!los.length || !his.length) return null;
+    return [Math.floor(Math.min(...los)), Math.ceil(Math.max(...his))];
+  }, [focusedVineyardFeatures, activeLayer, parcelTopoStats]);
+  useEffect(() => {
+    onTerrainStretchChange?.(terrainStretch ? { layer: activeLayer, range: terrainStretch } : null);
+  }, [terrainStretch?.[0], terrainStretch?.[1], activeLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // With a vineyard open and a terrain layer (elevation, slope, aspect) on,
+  // grey out everything outside that vineyard so its own terrain is all that
+  // reads. Sits above the overlays and the other vineyards, below the open
+  // winery's outlines.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+    const SRC = 'vineyard-terrain-mask';
+    const LAYER = 'vineyard-terrain-mask-fill';
+    const mask = isTopoActive && focusedVineyardFeatures.length
+      ? buildOutsideMask(focusedVineyardFeatures)
+      : null;
+    runWhenStyleReady(map, () => {
+      try {
+        if (!mask) {
+          if (map.getLayer(LAYER)) map.setLayoutProperty(LAYER, 'visibility', 'none');
+          return;
+        }
+        const data = { type: 'FeatureCollection', features: [mask] };
+        if (map.getSource(SRC)) map.getSource(SRC).setData(data);
+        else map.addSource(SRC, { type: 'geojson', data });
+        if (!map.getLayer(LAYER)) {
+          map.addLayer({
+            id: LAYER, type: 'fill', source: SRC,
+            paint: { 'fill-color': '#0E1116', 'fill-opacity': 0.62 },
+          }, map.getLayer('vineyards-selected-fill') ? 'vineyards-selected-fill' : undefined);
+        }
+        map.setLayoutProperty(LAYER, 'visibility', 'visible');
+      } catch { /* style reloading */ }
+    });
+  }, [isTopoActive, focusedVineyardFeatures, mapLoaded]);
   const isEarthActive   = isEarthLayer(activeLayer);
 
   // "Colour vineyards by": swaps the fill-colour expression on the existing
@@ -2482,6 +2593,27 @@ const WVWAMap = forwardRef(function WVWAMap({
     map.on('idle', report);
     return () => { map.off('idle', report); };
   }, [vineyardTheme, mapLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Outlined vineyards over a background layer take that layer's contrast
+  // colour (overlayContrastColor); otherwise the theme's own colours / white.
+  // Declared after the theme effect so it has the last word on these colours.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+    const contrast = vineyardOutline ? overlayContrastColor(activeLayer, vineyardTheme) : null;
+    const cfg = VINEYARD_THEMES[vineyardTheme] ?? VINEYARD_THEMES.ownership;
+    const themeColor = cfg.paint ?? buildVineyardFillColorExpression();
+    runWhenStyleReady(map, () => {
+      try {
+        for (const id of ['vineyards-outline-line', 'vineyards-overview-line']) {
+          if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', contrast ?? themeColor);
+        }
+        if (map.getLayer('vineyards-selected-line')) {
+          map.setPaintProperty('vineyards-selected-line', 'line-color', contrast ?? VINEYARD_OUTLINE_WHITE);
+        }
+      } catch { /* style reloading */ }
+    });
+  }, [vineyardTheme, vineyardOutline, activeLayer, mapLoaded]);
 
   // ── Map initialization ────────────────────────────────────────────────
   useEffect(() => {
@@ -3837,6 +3969,31 @@ const WVWAMap = forwardRef(function WVWAMap({
               ⌖ View all {countVineyardGroups(selectedVineyards)} vineyards
             </button>
           )}
+          {selectedVineyards.length > 0 && (
+            <button
+              type="button"
+              onClick={() => (orbiting
+                ? stopOrbit()
+                : startOrbit(focusedVineyardFeatures.length ? focusedVineyardFeatures : selectedVineyards))}
+              aria-pressed={orbiting}
+              title={orbiting ? 'Stop circling' : (focusedVineyardFeatures.length
+                ? 'Circle the open vineyard in 3D' : 'Circle this winery’s vineyards in 3D')}
+              className={`tx-box tx-link${orbiting ? ' is-active' : ''}`}
+              style={{
+                background: 'transparent',
+                border: `1px solid ${MAP_GLASS.border}`,
+                borderRadius: 7,
+                color: MAP_GLASS.text,
+                fontFamily: 'var(--font-sans)',
+                fontSize: 'var(--type-ui-label-size)',
+                fontWeight: 700,
+                padding: '5px 10px',
+                cursor: 'pointer',
+              }}
+            >
+              {orbiting ? '■ Stop' : '⟳ 360°'}
+            </button>
+          )}
         </div>
       )}
 
@@ -3881,6 +4038,7 @@ const WVWAMap = forwardRef(function WVWAMap({
           activeLayer={isTopoActive ? activeLayer : null}
           selected={legendSelection[activeLayer]}
           range={topoRanges[activeLayer]}
+          stretch={terrainStretch}
           onStats={setTopoStats}
         />
       )}

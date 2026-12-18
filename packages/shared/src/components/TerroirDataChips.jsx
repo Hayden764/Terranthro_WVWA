@@ -19,10 +19,11 @@ const TONE = {
   },
 };
 
-// Each chip: { label, value, subValue?, tone, glow, visual?, aside?, onClick?, title? }
+// Each chip: { label, value, subValue?, tone, glow, visual?, aside?, onClick?, title?, active? }
 //   visual  — a small drawing under the value (e.g. a slope range bar)
 //   aside   — a small drawing to the right of the text (e.g. an aspect compass)
 //   onClick — makes the whole chip a button (pointer, keyboard, › after the label)
+//   active  — a toggle chip that is on: blue border, "On map" after the label
 export default function TerroirDataChips({ chips = [], variant = 'light', columns = null }) {
   if (!chips.length) return null;
 
@@ -42,9 +43,14 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
             {...(chip.onClick ? {
               role: 'button',
               tabIndex: 0,
+              ...(chip.active != null ? { 'aria-pressed': !!chip.active } : null),
               title: chip.title,
               className: 'tx-box tx-link',
               onClick: chip.onClick,
+              // A mouse click shouldn't focus the chip: focusing one that sits
+              // partly outside a sliding panel scrolls the whole panel sideways.
+              // Keyboard focus (Tab) is unaffected.
+              onMouseDown: (e) => e.preventDefault(),
               onKeyDown: (e) => {
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chip.onClick(e); }
               },
@@ -56,9 +62,12 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
               // on a parchment panel and matches the vineyard popup look
               // (parchment fill + dark ghost border).
               background: glass ? 'var(--color-surface-raised)' : 'var(--color-parchment)',
-              border: glass
-                ? '0.5px solid rgba(255, 255, 255, 0.07)'
-                : '1px solid var(--color-ghost)',
+              border: chip.active
+                ? '1px solid var(--color-interactive)'
+                : glass
+                  ? '0.5px solid rgba(255, 255, 255, 0.07)'
+                  : '1px solid var(--color-ghost)',
+              ...(chip.active ? { boxShadow: '0 0 0 1px var(--color-interactive)' } : null),
               borderRadius: 6,
               padding: '8px 12px',
               ...(chip.aside ? { display: 'flex', alignItems: 'center', gap: 8 } : null),
@@ -75,7 +84,10 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
               color: glass ? 'rgba(255, 255, 255, 0.72)' : TOKENS.ink,
               marginBottom: 3,
             }}>
-              {chip.label}{chip.onClick ? ' ›' : ''}
+              {chip.label}
+              {chip.active
+                ? <span style={{ color: 'var(--color-interactive)' }}> · On map</span>
+                : chip.onClick ? ' ›' : ''}
             </div>
             <div style={{
               // `.chip-value`: Cormorant Garamond 18px / 500 (non-italic)

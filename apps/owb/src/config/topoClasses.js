@@ -153,3 +153,24 @@ export function topoColorExpression(layerId, visible, opacity) {
 
 /** Chip / header text for a custom range. */
 export const topoRangeLabel = (layerId, range) => TOPO_CLASSES[layerId].rangeLabel(range);
+
+/**
+ * `color-relief-color` stretched over one vineyard's own range: the layer's
+ * band colours spread evenly from `lo` (first colour) to `hi` (last), clamped
+ * outside it, NODATA transparent. Lets a vineyard that sits inside a single
+ * statewide band (e.g. 292–355 ft) show its own highs and lows. Linear layers
+ * only (elevation, slope); returns null for aspect or a missing range.
+ */
+export function topoStretchExpression(layerId, range) {
+  const cfg = TOPO_CLASSES[layerId];
+  if (!cfg || cfg.circular || !Array.isArray(range)) return null;
+  let [lo, hi] = range.map(Number);
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+  lo = Math.max(lo, TOPO_NODATA_BELOW + 1);
+  if (hi - lo < 1) hi = lo + 1;
+  const colors = cfg.groups.flatMap((g) => g.bands).map((b) => b.color);
+  const stops = [TOPO_NODATA_BELOW - 1000, 'rgba(0,0,0,0)', TOPO_NODATA_BELOW - 0.02, 'rgba(0,0,0,0)',
+    TOPO_NODATA_BELOW - 0.01, colors[0]];
+  colors.forEach((c, i) => stops.push(lo + ((hi - lo) * i) / (colors.length - 1), c));
+  return ['interpolate', ['linear'], ['elevation'], ...stops];
+}

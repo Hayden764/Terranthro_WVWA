@@ -32,7 +32,9 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
   return (
     <div style={{
       display: 'grid',
-      gridTemplateColumns: columns ? `repeat(${columns}, 1fr)` : 'repeat(auto-fit, minmax(128px, 1fr))',
+      // minmax(0, …): a long value (e.g. "All directions" beside the compass)
+      // must not widen its column and push the other column out of the panel.
+      gridTemplateColumns: columns ? `repeat(${columns}, minmax(0, 1fr))` : 'repeat(auto-fit, minmax(128px, 1fr))',
       gap: 8,
     }}>
       {chips.map((chip) => {
@@ -70,10 +72,13 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
               ...(chip.active ? { boxShadow: '0 0 0 1px var(--color-interactive)' } : null),
               borderRadius: 6,
               padding: '8px 12px',
-              ...(chip.aside ? { display: 'flex', alignItems: 'center', gap: 8 } : null),
+              minWidth: 0,
+              // The side visual drops below the text when both don't fit on one
+              // row (a long value like "All directions", or a narrow panel).
+              ...(chip.aside ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } : null),
             }}
           >
-            <div style={chip.aside ? { flex: 1, minWidth: 0 } : undefined}>
+            <div style={chip.aside ? { flex: '1 1 auto', minWidth: 0 } : undefined}>
             <div style={{
               // `.chip-label`: 9px / 0.14em / uppercase / ghost
               fontFamily: 'var(--font-sans)',
@@ -100,9 +105,13 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
               // glow is only meaningful against the dark glass surface.
               color: glass ? tone.color : TOKENS.ink,
               textShadow: glass && chip.glow ? tone.glow : 'none',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              // Beside a side visual (the aspect compass) there's little room:
+              // wrap onto a second line rather than cut the value off.
+              // Breaks only between words, so "All directions" takes two lines
+              // and "SE–W" stays whole.
+              ...(chip.aside
+                ? { whiteSpace: 'normal', overflow: 'hidden' }
+                : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
             }}>
               {chip.value || '—'}
             </div>

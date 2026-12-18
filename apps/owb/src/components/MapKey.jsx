@@ -78,7 +78,10 @@ export default function MapKey({
   onLegendSelectionChange,
   topoRanges = {},
   onTopoRangeChange,
-  terrainStretch = null, // { layer, range } while the open vineyard's terrain view stretches the ramp
+  // { layer, range } while an open vineyard's terrain view is on (range null for
+  // aspect). The key then shows only that terrain legend: the vineyard colours
+  // and tasting rooms say nothing there, and come back when the view ends.
+  terrainStretch = null,
 }) {
   const [open, setOpen] = useState(readOpen);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -93,6 +96,11 @@ export default function MapKey({
   const filterText = range ? topoRangeLabel(activeLayer, range) : describeLegendSelection(layerGroups, selected);
   // Outlines over a background layer take a colour that stands out on it
   const contrast = vineyardOutline ? overlayContrastColor(activeLayer, vineyardTheme) : null;
+  const terrainView = !!activeLayer && terrainStretch?.layer === activeLayer;
+  const stretchRange = terrainView ? terrainStretch.range : null;
+  const stretchRamp = stretchRange
+    ? TOPO_CLASSES[activeLayer].groups.flatMap((g) => g.bands).map((b) => b.color)
+    : null;
   const clearFilter = () => { onLegendSelectionChange?.(activeLayer, []); onTopoRangeChange?.(activeLayer, null); };
 
   const position = isMobile
@@ -103,11 +111,13 @@ export default function MapKey({
   if (!open) {
     return (
       <div style={{ position: 'absolute', zIndex: 25, display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 'calc(100% - 24px)', ...position }}>
-        <Pill onClick={() => setOpen(true)} label={`Map key: vineyards coloured by ${theme.short}, ${vineyardOutline ? 'outline' : 'filled'}. Open the map key.`}>
-          <ThemeSwatches themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} contrast={contrast} />
-          <span style={{ ...T.body, fontWeight: 650 }}>Vineyards</span>
-          <span style={T.small}>{theme.short} · {vineyardOutline ? 'outline' : 'filled'}</span>
-        </Pill>
+        {!terrainView && (
+          <Pill onClick={() => setOpen(true)} label={`Map key: vineyards coloured by ${theme.short}, ${vineyardOutline ? 'outline' : 'filled'}. Open the map key.`}>
+            <ThemeSwatches themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} contrast={contrast} />
+            <span style={{ ...T.body, fontWeight: 650 }}>Vineyards</span>
+            <span style={T.small}>{theme.short} · {vineyardOutline ? 'outline' : 'filled'}</span>
+          </Pill>
+        )}
         {activeLayer ? (
           <div style={{ ...CARD, borderRadius: MAP_GLASS.radiusPill, display: 'flex', alignItems: 'center', maxWidth: '100%' }}>
             <button
@@ -117,9 +127,10 @@ export default function MapKey({
               className="tx-link"
               style={pillButton}
             >
-              <Ramp groups={layerGroups} />
+              {stretchRamp ? <GradientRamp colors={stretchRamp} /> : <Ramp groups={layerGroups} />}
               <span style={{ ...T.body, fontWeight: 650, whiteSpace: 'nowrap' }}>{layerLabel(activeLayer)}</span>
-              {filterText && <span style={{ ...T.small, color: interactive, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {filterText}</span>}
+              {terrainView && <span style={T.small}>· this vineyard</span>}
+              {!terrainView && filterText && <span style={{ ...T.small, color: interactive, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {filterText}</span>}
             </button>
             {/* Year stepping stays on the pill so the map remains visible while scrubbing */}
             {isVintageLayer(activeLayer) && <PillYearStepper year={climateYear} onChange={onClimateYearChange} />}
@@ -163,6 +174,7 @@ export default function MapKey({
       </div>
 
       {/* ── Vineyards ─────────────────────────────────────────────── */}
+      {!terrainView && (<>
       <Section label="Vineyards coloured by">
         <ChipRow>
           {Object.values(VINEYARD_THEMES).map((t) => (
@@ -216,10 +228,11 @@ export default function MapKey({
           <span style={T.small}>· where wineries pour</span>
         </label>
       </Section>
+      </>)}
 
       {/* ── Background layer ──────────────────────────────────────── */}
       <Section
-        label="Background layer"
+        label={terrainView ? 'This vineyard’s terrain' : 'Background layer'}
         action={(
           <button type="button" onClick={() => setPickerOpen((p) => !p)} aria-expanded={pickerOpen} className="tx-link" style={linkButton}>
             {pickerOpen ? 'Done' : activeLayer ? 'Change' : 'Add a layer'}
@@ -264,8 +277,8 @@ export default function MapKey({
         {activeLayer && !pickerOpen && (
           <>
             {isVintageLayer(activeLayer) && <VintageStepper year={climateYear} onChange={onClimateYearChange} large={isMobile} />}
-            {terrainStretch?.layer === activeLayer ? (
-              <StretchLegend layerId={activeLayer} range={terrainStretch.range} />
+            {stretchRange ? (
+              <StretchLegend layerId={activeLayer} range={stretchRange} />
             ) : range ? (
               <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ ...T.small, color: ink }}>Custom range: <strong style={{ fontWeight: 650 }}>{filterText}</strong></span>
@@ -384,6 +397,12 @@ function ThemeSwatches({ themeId, values, outline, contrast }) {
 /* ─── Background-layer pieces ─────────────────────────────────────────── */
 
 // Colour ramp for the collapsed pill, sampled from the layer's legend rows
+function GradientRamp({ colors }) {
+  return (
+    <span aria-hidden="true" style={{ width: 34, height: 8, borderRadius: 2, flexShrink: 0, border: `1px solid ${border}`, background: `linear-gradient(to right, ${colors.join(', ')})` }} />
+  );
+}
+
 function Ramp({ groups }) {
   const colors = groups.flatMap((g) => g.rows.map((r) => r.color));
   if (!colors.length) return null;

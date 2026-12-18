@@ -2489,9 +2489,13 @@ const WVWAMap = forwardRef(function WVWAMap({
     if (!los.length || !his.length) return null;
     return [Math.floor(Math.min(...los)), Math.ceil(Math.max(...his))];
   }, [focusedVineyardFeatures, activeLayer, parcelTopoStats]);
+  // Tell the page when the terrain view is on (a vineyard open + a terrain
+  // layer), with the stretched range for elevation/slope (null for aspect),
+  // so the map key can show only the terrain legend.
+  const terrainViewOn = isTopoActive && focusedVineyardFeatures.length > 0;
   useEffect(() => {
-    onTerrainStretchChange?.(terrainStretch ? { layer: activeLayer, range: terrainStretch } : null);
-  }, [terrainStretch?.[0], terrainStretch?.[1], activeLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+    onTerrainStretchChange?.(terrainViewOn ? { layer: activeLayer, range: terrainStretch } : null);
+  }, [terrainViewOn, terrainStretch?.[0], terrainStretch?.[1], activeLayer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // With a vineyard open and a terrain layer (elevation, slope, aspect) on,
   // grey out everything outside that vineyard so its own terrain is all that

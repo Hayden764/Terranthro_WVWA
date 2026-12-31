@@ -23,8 +23,8 @@ import TopoRangeControl from './TopoRangeControl';
  * opens the full card. The open/closed choice is remembered per browser.
  *
  * On a phone there are no pills: the bottom sheet's Layers button opens the
- * card (mobileOpen), and while a layer is on a slim strip names it and holds
- * its year stepper and off switch.
+ * card (mobileOpen), and while a layer is on a slim strip names it, reopens the
+ * card when tapped, and holds the year stepper and off switch.
  */
 
 const OPEN_KEY = 'wvwa:mapKeyOpen';
@@ -125,14 +125,24 @@ export default function MapKey({
       className="map-glass"
       style={{
         ...CARD, position: 'absolute', zIndex: 24, left: 12, top: 'calc(var(--map-inset-top, 0px) + 10px)',
-        maxWidth: 'calc(100% - 24px)', minHeight: 40, paddingLeft: 12, display: 'flex', alignItems: 'center', gap: 8,
+        maxWidth: 'calc(100% - 24px)', minHeight: 40, display: 'flex', alignItems: 'center',
       }}
     >
-      {stretchRamp ? <GradientRamp colors={stretchRamp} /> : <Ramp groups={layerGroups} />}
-      <span style={{ ...T.body, fontWeight: 650, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{layerLabel(activeLayer)}</span>
-      {stretchRange
-        ? <span style={{ ...T.small, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{stretchRange.map((v) => v.toLocaleString()).join('–')}{TOPO_CLASSES[activeLayer].unit === 'ft' ? ' ft' : TOPO_CLASSES[activeLayer].unit}</span>
-        : filterText && <span style={{ ...T.small, color: interactive, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filterText}</span>}
+      {/* The name opens the Layers panel; the year and ✕ act on their own */}
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`${layerLabel(activeLayer)}: ${open ? 'close' : 'open'} layers and legend`}
+        className="tx-link"
+        style={{ ...pillButton, minHeight: 40, padding: '0 4px 0 12px' }}
+      >
+        {stretchRamp ? <GradientRamp colors={stretchRamp} /> : <Ramp groups={layerGroups} />}
+        <span style={{ ...T.body, fontWeight: 650, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{layerLabel(activeLayer)}</span>
+        {stretchRange
+          ? <span style={{ ...T.small, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{stretchRange.map((v) => v.toLocaleString()).join('–')}{TOPO_CLASSES[activeLayer].unit === 'ft' ? ' ft' : TOPO_CLASSES[activeLayer].unit}</span>
+          : filterText && <span style={{ ...T.small, color: interactive, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filterText}</span>}
+      </button>
       <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         {isVintageLayer(activeLayer) && <PillYearStepper year={climateYear} onChange={onClimateYearChange} />}
         <button

@@ -3897,8 +3897,10 @@ const WVWAMap = forwardRef(function WVWAMap({
           standing in for the hover popup a finger can never trigger. */}
       {introComplete && isTouch && previewVineyard && (
         <div className="map-glass" style={{
-          // Clears the compass/reset stack now parked in the bottom-left corner.
-          position: 'absolute', bottom: 'calc(var(--map-inset-bottom, 0px) + 16px)', left: 68, right: 12,
+          // Sits beside the compass/reset stack (MapControls), top and bottom
+          // edges level with it: same bottom offset, same 88px height.
+          position: 'absolute', bottom: 'calc(var(--map-inset-bottom, 0px) + 26px)', left: 68, right: 16,
+          minHeight: 88,
           background: MAP_GLASS.bgStrong,
           border: `1px solid ${MAP_GLASS.border}`,
           borderRadius: MAP_GLASS.radiusCard,

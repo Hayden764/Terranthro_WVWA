@@ -63,7 +63,7 @@ const UI = {
   vineyardGroupHoverBorder: alpha(TOKENS.success, 0.45),
   vineyardGroupHoverBg: alpha(TOKENS.success, 0.06),
   mobileShadow: alpha('black', 0.22),
-  backBtnBg: alpha(TOKENS.parchment, 0.12),
+  backBtnBg: `var(--bar-button, ${alpha(TOKENS.parchment, 0.12)})`,
   backBtnBorder: alpha(TOKENS.parchment, 0.2),
   decorativeCircle: alpha(TOKENS.parchment, 0.05),
   mappedChipBg: alpha(TOKENS.success, 0.14),

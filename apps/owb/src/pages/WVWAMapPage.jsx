@@ -317,6 +317,7 @@ export default function WVWAMapPage() {
           >
             <img
               src="/terrantrho-logo-text.svg"
+              className="brand-logo"
               alt="Terranthro"
               style={{ height: 18, width: 'auto', display: 'block', opacity: 0.85 }}
             />

@@ -145,7 +145,7 @@ function ChipGroup({ options, selected, onToggle, getKey = (o) => o, getLabel = 
             className={`tx-box${active ? ' is-active' : ''}`}
             style={{
               padding: '5px 11px',
-              borderRadius: 16,
+              borderRadius: 'var(--map-radius-pill, 16px)',
               border: `1px solid ${active ? CHIP_ACTIVE_BORDER : CHIP_IDLE_BORDER}`,
               background: active ? CHIP_ACTIVE_BG : CHIP_IDLE_BG,
               color: active ? TEXT_PRIMARY : TEXT_MUTED,
@@ -298,6 +298,7 @@ export default function FilterModal({
   return (
     <div
       role="dialog"
+      className="on-dark"
       aria-modal="true"
       aria-label="Filter vineyards"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
@@ -314,8 +315,8 @@ export default function FilterModal({
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <div style={{
-        background: TOKENS.surface,
+      <div className="map-glass" style={{
+        background: 'var(--panel-surface, var(--color-surface))',
         border: `1px solid ${border}`,
         borderRadius: 12,
         boxShadow: `0 24px 60px ${alpha(TOKENS.ink, 0.6)}`,

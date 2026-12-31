@@ -79,8 +79,8 @@ export default function AspectCompass({ polygons = [], fallbackDeg = null, size 
       aria-label={summary ? `Polygons face ${summary.range}` : `Faces ${aspectPoint(fallbackDeg)}`}
       style={{ display: 'block', flexShrink: 0 }}
     >
-      <circle cx={c} cy={c} r={R} fill="none" stroke="rgba(0, 0, 0, 0.18)" strokeWidth="1" />
-      <circle cx={c} cy={c} r={R / 2} fill="none" stroke="rgba(0, 0, 0, 0.08)" strokeWidth="1" />
+      <circle cx={c} cy={c} r={R} fill="none" stroke="color-mix(in srgb, var(--color-ink) 18%, transparent)" strokeWidth="1" />
+      <circle cx={c} cy={c} r={R / 2} fill="none" stroke="color-mix(in srgb, var(--color-ink) 8%, transparent)" strokeWidth="1" />
       <text x={c} y={7} textAnchor="middle" style={tick}>N</text>
       <text x={c} y={size - 1} textAnchor="middle" style={tick}>S</text>
       <text x={size - 1} y={c + 2.5} textAnchor="end" style={tick}>E</text>

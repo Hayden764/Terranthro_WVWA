@@ -10,6 +10,7 @@ import { describeLegendSelection } from '../lib/legendSelection';
 import { useVintagePlayback } from './climate/VintageYearControls';
 import { VINEYARD_PALETTE, VINEYARD_WHITE, VINEYARD_STRIPE, VINEYARD_STRIPE_EDGE, VINEYARD_OUTLINE_WHITE, VINEYARD_OUTLINE_BLUE } from './WVWAMap';
 import LegendFilter from './LegendFilter';
+import TopoRangeControl from './TopoRangeControl';
 
 /**
  * On-map key: what the map is showing right now, and the switches people reach
@@ -20,6 +21,10 @@ import LegendFilter from './LegendFilter';
  *
  * Collapsed it is a stack of pills (one per thing on the map); tapping one
  * opens the full card. The open/closed choice is remembered per browser.
+ *
+ * On a phone there are no pills: the bottom sheet's Layers button opens the
+ * card (mobileOpen), and while a layer is on a slim strip names it and holds
+ * its year stepper and off switch.
  */
 
 const OPEN_KEY = 'wvwa:mapKeyOpen';
@@ -62,6 +67,8 @@ const CARD = {
 
 export default function MapKey({
   isMobile = false,
+  mobileOpen = false,
+  onMobileOpenChange,
   vineyardTheme = 'ownership',
   onVineyardThemeChange,
   vineyardOutline = false,
@@ -83,9 +90,14 @@ export default function MapKey({
   // and tasting rooms say nothing there, and come back when the view ends.
   terrainStretch = null,
 }) {
-  const [open, setOpen] = useState(readOpen);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  useEffect(() => { writeOpen(open); }, [open]);
+  const [desktopOpen, setDesktopOpen] = useState(readOpen);
+  const open = isMobile ? mobileOpen : desktopOpen;
+  const setOpen = isMobile ? (v) => onMobileOpenChange?.(v) : setDesktopOpen;
+  const [pickerChosen, setPickerOpen] = useState(false);
+  // With no layer on, a phone's panel goes straight to the choices
+  const pickerForced = isMobile && !activeLayer;
+  const pickerOpen = pickerChosen || pickerForced;
+  useEffect(() => { writeOpen(desktopOpen); }, [desktopOpen]);
   // A fresh layer choice closes the full list; the siblings row covers the next hop
   useEffect(() => { setPickerOpen(false); }, [activeLayer]);
 
@@ -103,10 +115,38 @@ export default function MapKey({
     : null;
   const clearFilter = () => { onLegendSelectionChange?.(activeLayer, []); onTopoRangeChange?.(activeLayer, null); };
 
-  const position = isMobile
-    ? { top: 12, right: 12, alignItems: 'flex-end' }
-    // bottom clears the basemap attribution line
-    : { bottom: 36, right: 12, alignItems: 'flex-end' };
+  // bottom clears the basemap attribution line
+  const position = { bottom: 36, right: 12, alignItems: 'flex-end' };
+
+  const mobileStrip = isMobile && activeLayer && (
+    <div
+      role="group"
+      aria-label={`Layer on the map: ${layerLabel(activeLayer)}`}
+      className="map-glass"
+      style={{
+        ...CARD, position: 'absolute', zIndex: 24, left: 12, top: 'calc(var(--map-inset-top, 0px) + 10px)',
+        maxWidth: 'calc(100% - 24px)', minHeight: 40, paddingLeft: 12, display: 'flex', alignItems: 'center', gap: 8,
+      }}
+    >
+      {stretchRamp ? <GradientRamp colors={stretchRamp} /> : <Ramp groups={layerGroups} />}
+      <span style={{ ...T.body, fontWeight: 650, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{layerLabel(activeLayer)}</span>
+      {stretchRange
+        ? <span style={{ ...T.small, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{stretchRange.map((v) => v.toLocaleString()).join('–')}{TOPO_CLASSES[activeLayer].unit === 'ft' ? ' ft' : TOPO_CLASSES[activeLayer].unit}</span>
+        : filterText && <span style={{ ...T.small, color: interactive, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filterText}</span>}
+      <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        {isVintageLayer(activeLayer) && <PillYearStepper year={climateYear} onChange={onClimateYearChange} />}
+        <button
+          type="button"
+          onClick={() => onLayerChange?.(null)}
+          aria-label={`Turn off ${layerLabel(activeLayer)}`}
+          className="tx-link"
+          style={{ ...iconButton, width: 38, height: 38 }}
+        >✕</button>
+      </span>
+    </div>
+  );
+
+  if (isMobile && !open) return mobileStrip || null;
 
   if (!open) {
     return (
@@ -152,29 +192,7 @@ export default function MapKey({
     );
   }
 
-  return (
-    <div
-      role="region"
-      aria-label="Map key"
-      style={{
-        position: 'absolute', zIndex: 25, ...position,
-        width: isMobile ? 'min(320px, calc(100% - 24px))' : 300,
-        maxHeight: isMobile ? 'calc(100% - 24px)' : 'calc(100% - 52px)',
-        overflowY: 'auto', overscrollBehavior: 'contain',
-        ...CARD,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 8px 4px 14px', position: 'sticky', top: 0, background: MAP_GLASS.bgStrong, zIndex: 1 }}>
-        <span style={{ ...T.body, fontWeight: 700 }}>On the map</span>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Collapse the map key" title="Collapse" className="tx-link" style={iconButton}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </button>
-      </div>
-
-      {/* ── Vineyards ─────────────────────────────────────────────── */}
-      {!terrainView && (<>
+  const vineyardSections = !terrainView && (<>
       <Section label="Vineyards coloured by">
         <ChipRow>
           {Object.values(VINEYARD_THEMES).map((t) => (
@@ -228,12 +246,12 @@ export default function MapKey({
           <span style={T.small}>· where wineries pour</span>
         </label>
       </Section>
-      </>)}
+      </>);
 
-      {/* ── Background layer ──────────────────────────────────────── */}
+  const layerSection = (
       <Section
         label={terrainView ? 'This vineyard’s terrain' : 'Background layer'}
-        action={(
+        action={!pickerForced && (
           <button type="button" onClick={() => setPickerOpen((p) => !p)} aria-expanded={pickerOpen} className="tx-link" style={linkButton}>
             {pickerOpen ? 'Done' : activeLayer ? 'Change' : 'Add a layer'}
           </button>
@@ -277,14 +295,19 @@ export default function MapKey({
         {activeLayer && !pickerOpen && (
           <>
             {isVintageLayer(activeLayer) && <VintageStepper year={climateYear} onChange={onClimateYearChange} large={isMobile} />}
+            {isMobile && !terrainView && TOPO_CLASSES[activeLayer] && (
+              <div style={{ marginTop: 10 }}>
+                <TopoRangeControl layerId={activeLayer} range={range} onChange={(r) => onTopoRangeChange?.(activeLayer, r)} />
+              </div>
+            )}
             {stretchRange ? (
               <StretchLegend layerId={activeLayer} range={stretchRange} />
-            ) : range ? (
+            ) : range && !isMobile ? (
               <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ ...T.small, color: ink }}>Custom range: <strong style={{ fontWeight: 650 }}>{filterText}</strong></span>
                 <button type="button" onClick={clearFilter} className="tx-link" style={linkButton}>Show all</button>
               </div>
-            ) : layerGroups.length > 0 && (
+            ) : layerGroups.length > 0 && !(isMobile && range) && (
               <div style={{ marginTop: 10 }}>
                 <LegendFilter
                   groups={layerGroups}
@@ -296,7 +319,41 @@ export default function MapKey({
           </>
         )}
       </Section>
-    </div>
+  );
+
+  return (
+    <>
+      {mobileStrip}
+      <div
+        role="region"
+        aria-label="Map key"
+        className="map-glass"
+        style={{
+          // above the compass and reset buttons (30), which it covers on a phone
+          position: 'absolute', zIndex: isMobile ? 31 : 25, display: 'flex', flexDirection: 'column', overflow: 'hidden',
+          ...CARD,
+          ...(isMobile ? {
+            // Low enough on the screen that the map stays in view while choosing
+            left: 12, right: 12, bottom: 'calc(var(--map-inset-bottom, 0px) + 10px)', maxHeight: '54%',
+            background: 'var(--panel-surface, var(--color-parchment))', borderRadius: 14,
+          } : {
+            bottom: 36, right: 12, width: 300, maxHeight: 'calc(100% - 52px)',
+          }),
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 8px 4px 14px', flexShrink: 0 }}>
+          <span style={{ ...T.body, fontWeight: 700 }}>{isMobile ? 'Layers' : 'On the map'}</span>
+          <button type="button" onClick={() => setOpen(false)} aria-label={isMobile ? 'Close layers' : 'Collapse the map key'} title="Collapse" className="tx-link" style={isMobile ? { ...iconButton, width: 40, height: 36 } : iconButton}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+        </div>
+        <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', minHeight: 0 }}>
+          {isMobile ? <>{layerSection}{vineyardSections}</> : <>{vineyardSections}{layerSection}</>}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -512,9 +569,10 @@ function Section({ label, action, children }) {
 }
 
 function ChipRow({ children }) {
-  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{children}</div>;
+  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--chip-gap, 4px)' }}>{children}</div>;
 }
 
+// Taller chips under a finger than under a mouse; the phone theme squares them
 function Chip({ on, onClick, title, children }) {
   return (
     <button
@@ -524,7 +582,7 @@ function Chip({ on, onClick, title, children }) {
       title={title}
       className={`tx-box${on ? ' is-active' : ''}`}
       style={{
-        minHeight: 28, padding: '3px 10px', borderRadius: MAP_GLASS.radiusPill, cursor: 'pointer',
+        minHeight: 'var(--chip-height, 28px)', padding: '3px 10px', borderRadius: 'var(--map-radius-pill, 999px)', cursor: 'pointer',
         border: `1px solid ${on ? interactive : border}`, background: on ? interactiveSoft : parchment,
         fontFamily: 'var(--font-sans)', fontSize: 'var(--type-ui-label-size)', fontWeight: on ? 650 : 500, color: ink,
         touchAction: 'manipulation',

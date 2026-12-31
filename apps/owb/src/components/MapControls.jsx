@@ -13,7 +13,7 @@ const UI = {
 
 const BTN_BASE = {
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  width: 40, height: 40, borderRadius: MAP_GLASS.radius, cursor: 'pointer',
+  width: 40, height: 40, borderRadius: `var(--map-radius, ${MAP_GLASS.radius}px)`, cursor: 'pointer',
   border: `1px solid ${MAP_GLASS.border}`,
   background: MAP_GLASS.bg,
   color: MAP_GLASS.text,
@@ -51,7 +51,7 @@ export default function MapControls({ map, mapLoaded, selectedAva, onSelectAva, 
   return (
     <div style={{
       // bottom clears the basemap attribution line.
-      position: 'absolute', left: 16, bottom: 26, zIndex: 30,
+      position: 'absolute', left: 16, bottom: 'calc(var(--map-inset-bottom, 0px) + 26px)', zIndex: 30,
       display: 'flex', flexDirection: 'column', gap: 8,
     }}>
       {/* Compass dial — drag to rotate, click to reset north */}
@@ -115,9 +115,9 @@ function CompassDial({ map, bearing, onResetNorth }) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       title="Drag to rotate · click to reset north"
-      className="tx-box"
+      className="tx-box map-glass"
       style={{
-        width: 40, height: 40, borderRadius: '50%',
+        width: 40, height: 40, borderRadius: 'var(--map-radius-dial, 50%)',
         cursor: isDragging ? 'grabbing' : 'grab',
         background: MAP_GLASS.bg,
         border: `1px solid ${MAP_GLASS.border}`,
@@ -147,7 +147,7 @@ function ControlBtn({ style, onClick, title, children }) {
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="tx-box tx-link"
+      className="tx-box tx-link map-glass"
       style={style}
     >
       {children}

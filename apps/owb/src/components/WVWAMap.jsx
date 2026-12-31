@@ -1766,6 +1766,10 @@ const WVWAMap = forwardRef(function WVWAMap({
   onInsideIdsChange,
   onVineyardRecidSetChange,
   onMapReady,
+  // Mobile: the map runs under the header and bottom sheet. viewPadding keeps
+  // every camera move centred in the part of the map that stays visible.
+  isMobile = false,
+  viewPadding = null,        // { top, bottom, left, right } px, or null
   // Vineyard filter overlay
   matchedParcelIds = null,   // array of parcel ids that match active filters, or null
   filtersActive    = false,
@@ -2613,6 +2617,13 @@ const WVWAMap = forwardRef(function WVWAMap({
     });
   }, [vineyardTheme, vineyardOutline, activeLayer, mapLoaded]);
 
+  const viewPaddingRef = useRef(viewPadding);
+  useEffect(() => {
+    if (viewPaddingRef.current === viewPadding) return;
+    viewPaddingRef.current = viewPadding;
+    mapRef.current?.setPadding(viewPadding ?? { top: 0, bottom: 0, left: 0, right: 0 });
+  }, [viewPadding]);
+
   // ── Map initialization ────────────────────────────────────────────────
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -2636,6 +2647,8 @@ const WVWAMap = forwardRef(function WVWAMap({
           : { url }
       ),
     });
+
+    if (viewPaddingRef.current) map.setPadding(viewPaddingRef.current);
 
     // Compass is rendered by the custom MapControls component
 
@@ -3883,9 +3896,9 @@ const WVWAMap = forwardRef(function WVWAMap({
       {/* Tap preview (touch only) — names the vineyard before anything opens,
           standing in for the hover popup a finger can never trigger. */}
       {introComplete && isTouch && previewVineyard && (
-        <div style={{
+        <div className="map-glass" style={{
           // Clears the compass/reset stack now parked in the bottom-left corner.
-          position: 'absolute', bottom: 16, left: 68, right: 12,
+          position: 'absolute', bottom: 'calc(var(--map-inset-bottom, 0px) + 16px)', left: 68, right: 12,
           background: MAP_GLASS.bgStrong,
           border: `1px solid ${MAP_GLASS.border}`,
           borderRadius: MAP_GLASS.radiusCard,
@@ -3917,7 +3930,7 @@ const WVWAMap = forwardRef(function WVWAMap({
             style={{
               flexShrink: 0, minHeight: 44, padding: '0 16px',
               background: crimson, border: '1px solid transparent', borderRadius: 8,
-              color: parchment, fontFamily: 'var(--font-sans)',
+              color: '#FFFFFF', fontFamily: 'var(--font-sans)',
               fontSize: 'var(--type-mono-size)', fontWeight: 700, cursor: 'pointer',
             }}
           >
@@ -3931,8 +3944,8 @@ const WVWAMap = forwardRef(function WVWAMap({
           click deliberately no longer performs on its own. On touch the sheet's
           own header carries the name, and this would overflow a phone anyway. */}
       {introComplete && selectedListing && !isTouch && (
-        <div style={{
-          position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)',
+        <div className="map-glass" style={{
+          position: 'absolute', top: 'calc(var(--map-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)',
           background: MAP_GLASS.bgStrong,
           borderRadius: MAP_GLASS.radiusCard,
           padding: '8px 10px 8px 20px',
@@ -3995,8 +4008,9 @@ const WVWAMap = forwardRef(function WVWAMap({
         </div>
       )}
 
-      {/* Selected AVA badge — top center focal point when an AVA is selected */}
-      {introComplete && selectedAva && !selectedListing && (() => {
+      {/* Selected AVA badge — top center focal point when an AVA is selected.
+          Phones skip it: the sheet's AVA page carries the name. */}
+      {introComplete && selectedAva && !selectedListing && !isMobile && (() => {
         const ava = REGION_AVAS.find(a => a.slug === selectedAva);
         return ava ? (
           <div style={{

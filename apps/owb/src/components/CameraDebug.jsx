@@ -12,7 +12,7 @@ import { useEffect, useState, useCallback } from 'react';
 
 const PANEL = {
   position: 'absolute',
-  bottom: 16,
+  bottom: 'calc(var(--map-inset-bottom, 0px) + 16px)',
   right: 16,
   zIndex: 9999,
   fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',

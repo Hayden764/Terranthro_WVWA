@@ -16,7 +16,7 @@ export default function SlopeRangeBar({ p10, p90, mean = null, max = null }) {
       style={{ position: 'relative', height: 28, marginTop: 6 }}
     >
       {/* track */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 6, height: 3, borderRadius: 2, background: 'rgba(0, 0, 0, 0.08)' }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 6, height: 3, borderRadius: 2, background: 'color-mix(in srgb, var(--color-ink) 12%, transparent)' }} />
       {/* whisker to the steepest point */}
       {max != null && max > p90 && (
         <>

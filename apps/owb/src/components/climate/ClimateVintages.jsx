@@ -143,7 +143,7 @@ function SeasonTiles({ v, baseline, variant }) {
 function ChartTooltip({ active, payload, label, unit, digits, colors }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: TOKENS.parchment, border: `1px solid ${alpha(TOKENS.ink, 0.15)}`, borderRadius: 6, padding: '6px 9px', fontSize: 12, color: TOKENS.ink }}>
+    <div style={{ background: 'var(--solid-surface, var(--color-parchment))', border: `1px solid ${alpha(TOKENS.ink, 0.15)}`, borderRadius: 6, padding: '6px 9px', fontSize: 12, color: TOKENS.ink }}>
       <div style={{ fontWeight: 700, marginBottom: 2 }}>{label}</div>
       {payload.filter((p) => p.value != null).map((p) => (
         <div key={p.dataKey} style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>

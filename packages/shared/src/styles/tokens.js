@@ -123,8 +123,9 @@ export const mix = (primary, primaryWeight, secondary) => (
 // wineries-page left panel and the vineyard popup so every surface that floats
 // over the map looks like the same object.
 export const MAP_GLASS = {
-  bg:           parchment,
-  bgStrong:     parchment,
+  // --map-* are optional theme overrides (OWB's mobile glass sets them)
+  bg:           'var(--map-surface, var(--color-parchment))',
+  bgStrong:     'var(--map-surface, var(--color-parchment))',
   bgHover:      mix(parchment, 92, ink),     // subtle darken on hover
   bgActive:     interactive,
   border:       ghost,
@@ -135,7 +136,7 @@ export const MAP_GLASS = {
   textFaint:    alpha(ink, 0.35),
   textActive:   ink,
   // Lifted card shadow — matches .maplibregl-popup-content
-  shadow:       `0 8px 32px ${alpha(ink, 0.18)}, 0 2px 8px ${alpha(ink, 0.10)}`,
+  shadow:       `var(--map-shadow, 0 8px 32px ${alpha(ink, 0.18)}, 0 2px 8px ${alpha(ink, 0.10)})`,
   radius:       8,
   radiusCard:   10,
   radiusPill:   999,

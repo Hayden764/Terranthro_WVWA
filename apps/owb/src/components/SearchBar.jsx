@@ -69,14 +69,14 @@ function groupResults(results) {
   return { avas, wineries, vineyards };
 }
 
-export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenFilters, activeFilterCount = 0 }) {
+export default function SearchBar({ mapRef, onSelectAva, inline = false, isMobile = false, onFocus, onPicked, onOpenFilters, activeFilterCount = 0 }) {
   const [query, setQuery]           = useState('');
   const [results, setResults]       = useState([]);
   const [open, setOpen]             = useState(false);
   const [loading, setLoading]       = useState(false);
   const [activeIdx, setActiveIdx]   = useState(-1);
   // Mobile: collapsed to icon when window width < 640
-  const [expanded, setExpanded]     = useState(window.innerWidth >= 640);
+  const [expanded, setExpanded]     = useState(inline || window.innerWidth >= 640);
 
   const inputRef    = useRef(null);
   const containerRef = useRef(null);
@@ -160,6 +160,8 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenF
     setOpen(false);
     setQuery('');
     setActiveIdx(-1);
+    if (isMobile) inputRef.current?.blur();   // puts the keyboard away
+    onPicked?.();
 
     if (result.type === 'ava') {
       onSelectAva(result.id);
@@ -176,7 +178,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenF
     if (result.type === 'vineyard' && result.lng != null && result.lat != null) {
       mapRef.current?.selectVineyardByName(result.label, { lng: result.lng, lat: result.lat });
     }
-  }, [mapRef, onSelectAva]);
+  }, [mapRef, onSelectAva, onPicked, isMobile]);
 
   const flatResults = results;
 
@@ -314,7 +316,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenF
         border: `1.5px solid ${open ? interactive : UI.inputBorderIdle}`,
         borderRadius: open ? '10px 10px 0 0' : 10,
         padding: '0 12px',
-        height: 36,
+        height: isMobile ? 44 : 36,
         gap: 8,
         boxShadow: open
           ? `0 4px 20px ${UI.inputGlow}, 0 0 0 3px ${UI.inputFocusRing}`
@@ -333,16 +335,18 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenF
           value={query}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          onFocus={() => { if (results.length > 0) setOpen(true); }}
-          placeholder="Search wineries, vineyards, AVAs…"
+          onFocus={() => { onFocus?.(); if (results.length > 0) setOpen(true); }}
+          placeholder={isMobile ? 'Search the atlas…' : 'Search wineries, vineyards, AVAs…'}
           aria-label="Search wineries, vineyards, and AVAs"
           autoComplete="off"
           style={{
             flex: 1,
+            minWidth: 0,
             border: 'none',
             outline: 'none',
             background: 'transparent',
-            fontSize: 'var(--type-mono-size)',
+            // iOS zooms the page when a focused field is under 16px
+            fontSize: isMobile ? 16 : 'var(--type-mono-size)',
             color: TEXT_PRIMARY,
             fontFamily: 'var(--font-sans)',
             caretColor: interactive,
@@ -419,7 +423,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenF
         )}
 
         {/* Mobile close button */}
-        {window.innerWidth < 640 && (
+        {!inline && window.innerWidth < 640 && (
           <button
             onMouseDown={(e) => { e.preventDefault(); setExpanded(false); setQuery(''); setOpen(false); }}
             aria-label="Close search"
@@ -447,7 +451,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, onOpenF
           top: '100%',
           left: 0,
           right: 0,
-          background: TOKENS.surface,
+          background: 'var(--solid-surface, var(--color-surface))',
           border: `1.5px solid ${interactive}`,
           borderTop: `1px solid ${border}`,
           borderRadius: '0 0 10px 10px',

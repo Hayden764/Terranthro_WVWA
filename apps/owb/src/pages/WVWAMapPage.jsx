@@ -7,6 +7,10 @@ import { VINTAGE_LAST_YEAR } from '../config/climateMapConfig';
 import MapKey from '../components/MapKey';
 import { alpha, border, crimson, ink, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 
+const MOBILE_HEADER_PX = 48;
+// The map fills the phone screen behind the header and the resting sheet
+const MOBILE_VIEW_PADDING = { top: MOBILE_HEADER_PX, bottom: SHEET_PEEK_PX, left: 0, right: 0 };
+
 const UI = {
   taglineText:      alpha(TOKENS.parchment, 0.5),
   btnBorderIdle:    alpha(TOKENS.parchment, 0.25),
@@ -29,8 +33,8 @@ function PortalHeaderButton() {
         gap: 5,
         padding: '5px 12px',
         border: `1px solid ${alpha(TOKENS.parchment, 0.25)}`,
-        borderRadius: 4,
-        color: alpha(TOKENS.parchment, 0.55),
+        borderRadius: 7,
+        color: alpha(TOKENS.parchment, 0.75),
         fontSize: 10,
         fontFamily: 'var(--font-sans)',
         fontWeight: 500,
@@ -163,6 +167,17 @@ export default function WVWAMapPage() {
   // Mobile panel is a bottom sheet with three resting heights; it is never
   // fully dismissed, so there is no open/closed state to get stuck in.
   const [sheetDetent, setSheetDetent] = useState('peek');
+  // Mobile Layers panel: sits over the map just above the resting sheet, so
+  // only one of the two is ever up.
+  const [layersOpen, setLayersOpen] = useState(false);
+  const handleSheetDetent = useCallback((next) => {
+    setSheetDetent(next);
+    setLayersOpen(false);
+  }, []);
+  const handleLayersOpen = useCallback((next) => {
+    setLayersOpen(next);
+    if (next) setSheetDetent('peek');
+  }, []);
 
   // ── Entrance state ───────────────────────────────────────────────────
   // Skip intro on reload if the user has already seen it this tab session,
@@ -264,23 +279,34 @@ export default function WVWAMapPage() {
   // Raise the sheet to half height when a map interaction selects something —
   // enough to read the winery and its vineyards while the map stays on screen.
   // Deliberately not 'full': burying the map was the old drawer's whole problem.
-  useEffect(() => { if (isMobile && selectedListing) setSheetDetent(d => (d === 'peek' ? 'half' : d)); }, [isMobile, selectedListing]);
-  useEffect(() => { if (isMobile && selectedAva) setSheetDetent(d => (d === 'peek' ? 'half' : d)); }, [isMobile, selectedAva]);
+  useEffect(() => { if (isMobile && selectedListing) { setSheetDetent(d => (d === 'peek' ? 'half' : d)); setLayersOpen(false); } }, [isMobile, selectedListing]);
+  useEffect(() => { if (isMobile && selectedAva) { setSheetDetent(d => (d === 'peek' ? 'half' : d)); setLayersOpen(false); } }, [isMobile, selectedAva]);
+
+  const glass = isMobile && !isIntro;   // mobile look: see glass.css
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100dvh', overflow: 'hidden', background: parchment, fontFamily: 'var(--font-sans)' }}>
+    <div
+      className={glass ? 'owb-glass' : undefined}
+      style={{
+        display: 'flex', flexDirection: 'column', width: '100%', height: '100dvh', overflow: 'hidden', position: 'relative',
+        background: glass ? '#080A0F' : parchment, fontFamily: 'var(--font-sans)',
+        ...(glass ? { '--map-inset-top': `${MOBILE_HEADER_PX}px`, '--map-inset-bottom': `${SHEET_PEEK_PX}px` } : null),
+      }}
+    >
 
       {/* ── Slim header ─────────────────────────────────────────────── */}
-      <header style={{
-        height: 48,
-        background: ink,
+      <header className="on-dark map-glass" style={{
+        height: MOBILE_HEADER_PX,
+        background: glass ? 'var(--map-surface)' : ink,
+        ...(glass ? { borderBottom: `1px solid ${border}` } : null),
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 20px',
+        padding: isMobile ? '0 12px 0 16px' : '0 20px',
         flexShrink: 0,
         zIndex: 20,
-        position: 'relative',
+        // On phones the map runs underneath, so the glass has something to blur
+        ...(glass ? { position: 'absolute', top: 0, left: 0, right: 0 } : { position: 'relative' }),
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a
@@ -321,7 +347,9 @@ export default function WVWAMapPage() {
           <ExplorerSidebar
             isMobile={isMobile}
             sheetDetent={sheetDetent}
-            onSheetDetentChange={setSheetDetent}
+            onSheetDetentChange={handleSheetDetent}
+            layersOpen={layersOpen}
+            onLayersOpenChange={handleLayersOpen}
             mapRef={mapRef}
             selectedAva={selectedAva}
             onSelectAva={setSelectedAva}
@@ -361,15 +389,14 @@ export default function WVWAMapPage() {
           />
         )}
 
-        {/* Map — on mobile it ends above the sheet's resting height, so the
-            sheet never covers the whole map and the attribution stays legible.
-            The hamburger is gone: the sheet's own handle is always on screen. */}
-        <div style={{
-          flex: 1, position: 'relative', overflow: 'hidden',
-          marginBottom: isMobile && !isIntro ? SHEET_PEEK_PX : 0,
-        }}>
+        {/* Map — on mobile it fills the screen under the glass header and sheet;
+            viewPadding and the --map-inset-* variables keep the camera, controls
+            and attribution inside the uncovered part. */}
+        <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
           <WVWAMap
             ref={mapRef}
+            isMobile={isMobile}
+            viewPadding={isMobile ? MOBILE_VIEW_PADDING : null}
             selectedAva={selectedAva}
             onSelectAva={setSelectedAva}
             panelHoveredAva={panelHoveredAva}
@@ -415,6 +442,8 @@ export default function WVWAMapPage() {
           {!isIntro && mapReady && (
             <MapKey
               isMobile={isMobile}
+              mobileOpen={layersOpen}
+              onMobileOpenChange={handleLayersOpen}
               vineyardTheme={vineyardTheme}
               onVineyardThemeChange={setVineyardTheme}
               vineyardOutline={vineyardOutline}

@@ -1,0 +1,79 @@
+/* Mobile glass theme.
+   The explorer's components are written for light panels: ink text on parchment
+   cards. Redefining the base tokens under .owb-glass turns them into light text
+   on translucent cards without touching each style (the admin console's
+   .admin-light does the same trick the other way round). Applied to the map
+   page root on phones only; desktop keeps the solid light panels. */
+.owb-glass {
+  --color-ink:            #FFFFFF;
+  --color-parchment:      rgba(255, 255, 255, 0.07);  /* card fill on glass */
+  --color-surface:        rgba(255, 255, 255, 0.08);
+  --color-surface-raised: rgba(255, 255, 255, 0.12);
+  --color-border:         rgba(255, 255, 255, 0.15);
+  --color-muted:          rgba(255, 255, 255, 0.72);
+  --color-ghost:          rgba(255, 255, 255, 0.20);
+
+  --map-surface:      rgba(14, 18, 27, 0.58);   /* small controls over the map */
+  --panel-surface:    rgba(14, 18, 27, 0.70);   /* larger panels holding text */
+  --solid-surface:    #161B26;                /* menus and sticky bars over text */
+  --sticky-surface:   #1A1E25;   /* page titles that content scrolls beneath */
+  --map-shadow:       0 8px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --map-radius-pill:  9px;
+  --map-radius-dial:  11px;
+  --map-radius:       11px;
+  --chip-height:      36px;
+  --chip-gap:         6px;
+
+  color: var(--color-ink);
+  color-scheme: dark;
+}
+
+/* Parts already written for a dark surface (parchment text): original tokens. */
+.owb-glass .on-dark {
+  --color-ink:       #080A0F;
+  --color-parchment: #FFFFFF;
+}
+
+.owb-glass .map-glass {
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+/* Selected toggles are solid blue; keep their label dark. */
+.owb-glass .tx-fill.is-active { color: #080A0F !important; }
+
+/* Map popups */
+.owb-glass .maplibregl-popup-content {
+  background: var(--panel-surface) !important;
+  box-shadow: var(--map-shadow) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+.owb-glass .maplibregl-popup-tip { opacity: 0; }
+.owb-glass .maplibregl-popup-close-button {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-radius: 7px !important;
+}
+
+/* The map runs under the bottom sheet; its credit line sits just above it. */
+.owb-glass .maplibregl-ctrl-bottom-right,
+.owb-glass .maplibregl-ctrl-bottom-left { bottom: var(--map-inset-bottom, 0px); }
+
+/* No blur available, or the user asked for less transparency: near-solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .owb-glass { --map-surface: rgba(14, 18, 27, 0.92); --panel-surface: rgba(14, 18, 27, 0.95); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .owb-glass { --map-surface: rgba(14, 18, 27, 0.95); --panel-surface: rgba(14, 18, 27, 0.97); }
+}
+
+.owb-glass .maplibregl-ctrl-attrib {
+  /* clears the compass and reset buttons in the left corner */
+  max-width: calc(100vw - 72px);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 10px;
+  text-align: right;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.owb-glass .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner,
+.owb-glass .maplibregl-ctrl-attrib a { color: rgba(255, 255, 255, 0.75) !important; }

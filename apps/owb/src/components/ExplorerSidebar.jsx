@@ -83,7 +83,7 @@ const SIDEBAR_MAX_W = 420;
 // rises to `half` when something is selected, and `full` is the old
 // full-screen panel. The map is inset above the peek height, so it is never
 // completely covered and its attribution stays visible.
-export const SHEET_PEEK_PX = 100;   // handle strip + search row, measured
+export const SHEET_PEEK_PX = 86;    // handle strip + search row, measured
 const SHEET_FULL_FRACTION = 0.92;
 const SHEET_HALF_FRACTION = 0.55;
 export const SHEET_DETENTS = ['peek', 'half', 'full'];
@@ -104,6 +104,27 @@ function sheetHeights(viewportH) {
  * hangs below the browser chrome and its bottom controls become unreachable.
  * visualViewport reports what is actually on screen.
  */
+/**
+ * How much of the page's bottom edge the on-screen keyboard covers, in px.
+ * Fixed elements are laid out against the page, not the visible part, so the
+ * sheet has to be lifted by this much to stay above the keyboard.
+ */
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const read = () => {
+      const hidden = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      setInset(vv.scale <= 1.01 && hidden > 80 ? hidden : 0);   // smaller = browser bars
+    };
+    vv.addEventListener('resize', read);
+    vv.addEventListener('scroll', read);
+    return () => { vv.removeEventListener('resize', read); vv.removeEventListener('scroll', read); };
+  }, []);
+  return inset;
+}
+
 function useViewportHeight() {
   const [h, setH] = useState(() => (
     typeof window === 'undefined' ? 800 : (window.visualViewport?.height ?? window.innerHeight)
@@ -497,9 +518,9 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
 
       {/* Winery identity — pinned to the top of the panel so the name is always
           on screen, however far down the vineyard list the user scrolls. */}
-      <div style={{
+      <div className="map-glass" style={{
         position: 'sticky', top: 0, zIndex: 3,
-        background: parchment, borderBottom: `1px solid ${border}`,
+        background: 'var(--sticky-surface, var(--color-parchment))', borderBottom: `1px solid ${border}`,
         padding: '12px 16px 10px', flexShrink: 0,
       }}>
         <div style={{ fontSize: 'var(--type-display-italic-size)', fontWeight: 700, color: ink, lineHeight: 1.2 }}>
@@ -975,7 +996,7 @@ function ParcelBlockView({ parcel, onBack, onVineyardHover, onViewAllVineyards }
     fontSize: 'var(--type-ui-label-size)',
     fontWeight: 700,
     color: sort.key === key ? ink : muted,
-    background: alpha(ink, 0.03),
+    background: 'var(--solid-surface, color-mix(in srgb, var(--color-ink) 3%, transparent))',
     borderBottom: `1px solid ${border}`,
     cursor: 'pointer',
     userSelect: 'none',
@@ -1536,7 +1557,7 @@ function WineriesSection({ listings, listingFilterMode, onListingFilterModeChang
               aria-pressed={isActive}
               className={`tx-box tx-link${isActive ? ' is-active' : ''}`}
               style={{
-                padding: '4px 12px', borderRadius: 20, fontSize: 'var(--type-ui-label-size)', fontWeight: 600,
+                padding: '4px 12px', borderRadius: 'var(--map-radius-pill, 20px)', fontSize: 'var(--type-ui-label-size)', fontWeight: 600,
                 border: `1px solid ${border}`,
                 background: isActive ? interactiveSoft : parchment,
                 color: muted,
@@ -1759,6 +1780,8 @@ export default function ExplorerSidebar({
   isMobile = false,
   sheetDetent = 'peek',       // mobile only: 'peek' | 'half' | 'full'
   onSheetDetentChange,
+  layersOpen = false,         // mobile only: the Layers panel over the map
+  onLayersOpenChange,
   isOpen = false,
   onClose,
   // Vineyard filter modal hooks (optional)
@@ -1807,6 +1830,7 @@ export default function ExplorerSidebar({
   // releasing snaps to the nearest detent and hands control back to the
   // transition. draggedRef stops the handle's click from also toggling.
   const viewportH = useViewportHeight();
+  const keyboardInset = useKeyboardInset();
   const [dragHeight, setDragHeight] = useState(null);
   const draggedRef = useRef(false);
   // Measured, not assumed: the header grows a row when a back button appears.
@@ -1979,14 +2003,15 @@ export default function ExplorerSidebar({
   const sheetStyle = isMobile ? {
     width: '100%', minWidth: 'unset', maxWidth: 'unset',
     height: heights.full,
-    position: 'fixed', left: 0, right: 0, bottom: 0,
-    borderRight: 'none',
-    borderTop: `1px solid ${border}`,
-    borderRadius: '16px 16px 0 0',
+    position: 'fixed', left: 0, right: 0, bottom: keyboardInset,
+    border: `1px solid ${border}`,
+    borderBottom: 'none',
+    borderRadius: '14px 14px 0 0',
     zIndex: 200,
     transform: `translateY(${heights.full - visibleH}px)`,
     transition: dragHeight == null ? 'transform 260ms cubic-bezier(0.4, 0, 0.2, 1)' : 'none',
-    boxShadow: `0 -8px 32px ${UI.mobileShadow}`,
+    boxShadow: 'var(--map-shadow)',
+    background: 'var(--panel-surface)',
   } : {
     width: SIDEBAR_W,
     minWidth: SIDEBAR_MIN_W,
@@ -2003,7 +2028,7 @@ export default function ExplorerSidebar({
         edge. Reaching for a 5px handle means starting the gesture on the map,
         and MapLibre claimed the drag as a pan. This widens the target upward
         without widening the visible handle. */}
-    {isMobile && (
+    {isMobile && !layersOpen && (
       <div
         onPointerDown={onHandlePointerDown}
         onClick={() => {
@@ -2012,13 +2037,13 @@ export default function ExplorerSidebar({
         }}
         style={{
           position: 'fixed', left: 0, right: 0,
-          bottom: visibleH, height: 26,
+          bottom: visibleH + keyboardInset, height: 26,
           zIndex: 201, touchAction: 'none', background: 'transparent',
         }}
         aria-hidden="true"
       />
     )}
-    <div style={{
+    <div className={isMobile ? 'map-glass' : undefined} style={{
       background: T.sidebarBg,
       display: 'flex',
       flexDirection: 'column',
@@ -2039,19 +2064,18 @@ export default function ExplorerSidebar({
             onSheetDetentChange?.(sheetDetent === 'peek' ? 'half' : 'peek');
           }}
           style={{
-            background: T.headerBg,
-            padding: '14px 0 10px', cursor: 'grab', touchAction: 'none',
+            padding: '10px 0 5px', cursor: 'grab', touchAction: 'none',
             display: 'flex', justifyContent: 'center',
           }}
           aria-label={sheetDetent === 'peek' ? 'Expand panel' : 'Collapse panel'}
           role="button"
         >
-          <div style={{ width: 44, height: 5, borderRadius: 3, background: alpha(parchment, 0.5) }} />
+          <div style={{ width: 40, height: 4, borderRadius: 2, background: alpha(ink, 0.45) }} />
         </div>
       )}
 
       {/* Sidebar header — search bar + optional back button on same line */}
-      <div style={{ background: T.headerBg, padding: '10px 12px', flexShrink: 0 }}>
+      <div className="on-dark" style={{ background: isMobile ? 'transparent' : T.headerBg, padding: isMobile ? '6px 12px 16px' : '10px 12px', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {!isOnHome && (
             <button
@@ -2061,7 +2085,7 @@ export default function ExplorerSidebar({
               style={{
                 background: UI.backBtnBg, border: `1px solid ${UI.backBtnBorder}`,
                 borderRadius: 7, color: T.headerText, cursor: 'pointer',
-                width: isMobile ? 40 : 30, height: isMobile ? 40 : 30,
+                width: isMobile ? 44 : 30, height: isMobile ? 44 : 30,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 'var(--type-display-italic-size)', flexShrink: 0,
               }}
@@ -2070,25 +2094,42 @@ export default function ExplorerSidebar({
             </button>
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <SearchBar inline mapRef={mapRef} onOpenFilters={onOpenFilters} activeFilterCount={filterActiveCount} onSelectAva={(slug) => {
+            <SearchBar
+              inline
+              isMobile={isMobile}
+              // Results drop down inside the sheet, so searching raises it
+              onFocus={() => { if (isMobile) onSheetDetentChange?.('full'); }}
+              onPicked={() => { if (isMobile) onSheetDetentChange?.('half'); }}
+              mapRef={mapRef} onOpenFilters={onOpenFilters} activeFilterCount={filterActiveCount} onSelectAva={(slug) => {
               const ava = REGION_AVAS.find(a => a.slug === slug);
               if (ava) handleAvaClick(ava);
               else onSelectAva(slug);
             }} />
           </div>
-          {isMobile && sheetDetent !== 'peek' && (
+          {/* The one way into colours, layers and their legend on a phone */}
+          {isMobile && (
             <button
-              onClick={() => onSheetDetentChange?.('peek')}
-              aria-label="Collapse panel"
-              className="tx-box tx-link"
+              type="button"
+              onClick={() => onLayersOpenChange?.(!layersOpen)}
+              aria-expanded={layersOpen}
+              aria-label={activeLayer ? 'Layers and legend (a layer is on)' : 'Layers and legend'}
+              className={`tx-box tx-link${layersOpen ? ' is-active' : ''}`}
               style={{
+                position: 'relative',
                 background: UI.backBtnBg, border: `1px solid ${UI.backBtnBorder}`,
-                borderRadius: 7, color: T.headerText, cursor: 'pointer',
-                width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 'var(--type-display-italic-size)', flexShrink: 0, lineHeight: 1,
+                borderRadius: 10, color: T.headerText, cursor: 'pointer',
+                height: 44, minWidth: 44, padding: sheetDetent === 'peek' && isOnHome ? '0 13px' : 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                fontFamily: 'var(--font-sans)', fontSize: 'var(--type-body-size)', fontWeight: 600, flexShrink: 0,
               }}
             >
-              ⌄
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="12 3 21 8 12 13 3 8" /><polyline points="3 12.5 12 17.5 21 12.5" /><polyline points="3 17 12 22 21 17" />
+              </svg>
+              {sheetDetent === 'peek' && isOnHome && 'Layers'}
+              {activeLayer && (
+                <span aria-hidden="true" style={{ position: 'absolute', top: 5, right: 5, width: 7, height: 7, borderRadius: '50%', background: interactive }} />
+              )}
             </button>
           )}
         </div>
@@ -2123,7 +2164,7 @@ export default function ExplorerSidebar({
                 the mobile sheet it sits below the navigation instead of pushing
                 it off the bottom of a half-height sheet. */}
             <div style={{
-              background: parchment,
+              background: isMobile ? 'transparent' : parchment,
               padding: '16px 16px 14px',
               borderBottom: `1px solid ${border}`,
               order: isMobile ? 2 : 0,
@@ -2211,9 +2252,10 @@ export default function ExplorerSidebar({
 
             {/* Enhanced: Data Layers nav row */}
             <button
-              onClick={() => toggleSection('layers')}
-              aria-expanded={sections.layers}
-              className={`tx-row${sections.layers ? ' is-active' : ''}`}
+              // Phones have one Layers panel (over the map); this row opens it too
+              onClick={() => (isMobile ? onLayersOpenChange?.(true) : toggleSection('layers'))}
+              aria-expanded={isMobile ? layersOpen : sections.layers}
+              className={`tx-row${sections.layers && !isMobile ? ' is-active' : ''}`}
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 width: '100%', padding: '13px 16px', background: 'none', border: 'none',
@@ -2233,9 +2275,11 @@ export default function ExplorerSidebar({
                   <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>Climate, terrain, soils &amp; bedrock</div>
                 </div>
               </div>
-              <Chevron open={sections.layers} size={13} />
+              {isMobile
+                ? <span style={{ fontSize: 'var(--type-display-italic-size)', color: muted }}>›</span>
+                : <Chevron open={sections.layers} size={13} />}
             </button>
-            {sections.layers && (
+            {sections.layers && !isMobile && (
               <div style={{ borderBottom: `1px solid ${border}` }}>
                 <LayerSection
                   activeLayer={activeLayer}
@@ -2304,8 +2348,8 @@ export default function ExplorerSidebar({
                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--type-display-italic-size)',
                   }}>ℹ️</div>
                   <div style={{ textAlign: 'left' }}>
-                    <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>About &amp; Legend</div>
-                    <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>Data sources &amp; map key</div>
+                    <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>{isMobile ? 'About' : 'About & Legend'}</div>
+                    <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>{isMobile ? 'What’s mapped and data sources' : 'Data sources & map key'}</div>
                   </div>
                 </div>
                 <Chevron open={sections.about} size={13} />
@@ -2339,6 +2383,16 @@ export default function ExplorerSidebar({
 
           {/* ── Panel 2: Detail view ── */}
           <div style={{ width: '25%', height: '100%', overflowY: 'auto', flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
+            {/* Desktop names the AVA in a badge on the map; a phone has no room there */}
+            {isMobile && panel2Type === 'ava' && detailAva && (
+              <div className="map-glass" style={{
+                position: 'sticky', top: 0, zIndex: 3, flexShrink: 0, padding: '12px 16px 10px',
+                background: 'var(--sticky-surface, var(--color-parchment))', borderBottom: `1px solid ${border}`,
+                fontSize: 'var(--type-display-italic-size)', fontWeight: 700, color: ink, lineHeight: 1.2,
+              }}>
+                {detailAva.name}
+              </div>
+            )}
             {panel2Type === 'ava' && detailAva && (
               <AvaDetailView
                 ava={detailAva}

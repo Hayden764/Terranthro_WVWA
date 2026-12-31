@@ -2638,6 +2638,9 @@ const WVWAMap = forwardRef(function WVWAMap({
       minPitch: 0,
       maxPitch: 85,
       projection: { type: 'globe' },
+      // No on-map credit button: credits are in the sidebar's About section
+      // (shared MapCredits.jsx)
+      attributionControl: false,
       // Attach the internal API key to our own vector-tile requests (the tile
       // endpoint sits behind requireApiKey; MapLibre can't set headers per
       // source, so we do it here). External tiles (basemap, terrain) untouched.
@@ -3899,7 +3902,7 @@ const WVWAMap = forwardRef(function WVWAMap({
         <div className="map-glass" style={{
           // Sits beside the compass/reset stack (MapControls), top and bottom
           // edges level with it: same bottom offset, same 88px height.
-          position: 'absolute', bottom: 'calc(var(--map-inset-bottom, 0px) + 26px)', left: 68, right: 16,
+          position: 'absolute', bottom: 'calc(var(--map-inset-bottom, 0px) + 16px)', left: 68, right: 16,
           minHeight: 88,
           background: MAP_GLASS.bgStrong,
           border: `1px solid ${MAP_GLASS.border}`,

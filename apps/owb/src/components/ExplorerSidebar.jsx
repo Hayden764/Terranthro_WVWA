@@ -23,8 +23,9 @@ import { apiJson } from '@terranthro/shared/lib/api.js';
 const API_KEY_HEADERS = import.meta.env.VITE_INTERNAL_API_KEY
   ? { 'x-api-key': import.meta.env.VITE_INTERNAL_API_KEY }
   : {};
-import { TERM_GROUPS, TERROIR_TERM_IDS, VINTAGE_TERM_IDS, AVA_TERM_IDS, CLIMATE_LAYER_TERM_IDS, TOPO_LAYER_TERM_IDS, EARTH_LAYER_TERM_IDS } from '../config/wineTerms';
-import TermHelp, { TermItem } from './TermHelp';
+import { TERROIR_TERM_IDS, VINTAGE_TERM_IDS, AVA_TERM_IDS, CLIMATE_LAYER_TERM_IDS, TOPO_LAYER_TERM_IDS, EARTH_LAYER_TERM_IDS } from '../config/wineTerms';
+import TermHelp from './TermHelp';
+import MapCredits from '@terranthro/shared/components/MapCredits.jsx';
 
 // ── Design tokens (light‑mode, eggshell base) ────────────────────────────
 const T = {
@@ -82,7 +83,7 @@ const SIDEBAR_MAX_W = 420;
 // user had just tapped. The sheet rests at `peek` (search bar + grab handle),
 // rises to `half` when something is selected, and `full` is the old
 // full-screen panel. The map is inset above the peek height, so it is never
-// completely covered and its attribution stays visible.
+// completely covered.
 export const SHEET_PEEK_PX = 86;    // handle strip + search row, measured
 const SHEET_FULL_FRACTION = 0.92;
 const SHEET_HALF_FRACTION = 0.55;
@@ -1694,50 +1695,9 @@ function AboutSection({ totalAcres }) {
         </div>
       </div>
       <p style={{ margin: '14px 0 0', fontSize: 'var(--type-ui-label-size)', color: muted }}>
-        Prepared for the Oregon Wine Board. Data: PRISM Climate Group, USGS, USDA SSURGO.<br />
-        Boundary data: TTB (Tax &amp; Trade Bureau).
+        Prepared for the Oregon Wine Board.
       </p>
-    </div>
-  );
-}
-
-// Glossary of the words the explorer uses. Each term expands in place to a
-// plain-language explanation; the filter matches term names and summaries.
-function TermsSection() {
-  const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState(null);
-  const q = query.trim().toLowerCase();
-  const groups = TERM_GROUPS
-    .map(g => ({ ...g, terms: q ? g.terms.filter(t => `${t.term} ${t.short}`.toLowerCase().includes(q)) : g.terms }))
-    .filter(g => g.terms.length > 0);
-  return (
-    <div style={{ padding: '12px 16px 14px', borderBottom: `1px solid ${border}` }}>
-      <input
-        type="search"
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        placeholder="Filter terms…"
-        aria-label="Filter terms"
-        className="tx-input"
-        style={{
-          width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: 7,
-          border: `1px solid ${border}`, background: 'transparent', color: ink,
-          fontSize: 'var(--type-body-size)', fontFamily: 'var(--font-sans)', marginBottom: 4,
-        }}
-      />
-      {groups.length === 0 && (
-        <div style={{ fontSize: 'var(--type-body-size)', color: muted, padding: '10px 2px 0' }}>No matching terms.</div>
-      )}
-      {groups.map(g => (
-        <div key={g.id}>
-          <div style={{ ...T.sectionLabel, padding: '12px 2px 6px' }}>{g.label}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {g.terms.map(t => (
-              <TermItem key={t.id} term={t} open={openId === t.id} onToggle={() => setOpenId(openId === t.id ? null : t.id)} />
-            ))}
-          </div>
-        </div>
-      ))}
+      <MapCredits />
     </div>
   );
 }
@@ -1789,7 +1749,7 @@ export default function ExplorerSidebar({
   filterActiveCount = 0,
   vineyardFilterResult = null,
 }) {
-  const [sections, setSections] = useState({ layers: false, terms: false, about: false });
+  const [sections, setSections] = useState({ layers: false, about: false });
 
   // Live mapped-vineyard-acres per AVA + valley total (GET /api/avas/acres).
   // Fetched once; feeds the overview tile, the About blurb, and each AVA's
@@ -2299,34 +2259,6 @@ export default function ExplorerSidebar({
                 />
               </div>
             )}
-
-            {/* Wine Terms accordion */}
-            <button
-              onClick={() => toggleSection('terms')}
-              className={`tx-row${sections.terms ? ' is-active' : ''}`}
-              aria-expanded={sections.terms}
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                width: '100%', padding: '13px 16px', background: 'none', border: 'none',
-                borderBottom: `1px solid ${border}`, cursor: 'pointer', fontFamily: 'var(--font-sans)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-                  background: UI.buttonBg1, border: `1px solid ${border}`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>
-                </div>
-                <div style={{ textAlign: 'left' }}>
-                  <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>Wine Terms</div>
-                  <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>Soils, climate &amp; vineyard vocabulary</div>
-                </div>
-              </div>
-              <Chevron open={sections.terms} size={13} />
-            </button>
-            {sections.terms && <TermsSection />}
 
             {/* About accordion */}
             <div>

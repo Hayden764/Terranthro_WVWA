@@ -391,8 +391,8 @@ export default function WVWAMapPage() {
         )}
 
         {/* Map — on mobile it fills the screen under the glass header and sheet;
-            viewPadding and the --map-inset-* variables keep the camera, controls
-            and attribution inside the uncovered part. */}
+            viewPadding and the --map-inset-* variables keep the camera and controls
+            inside the uncovered part. */}
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
           <WVWAMap
             ref={mapRef}

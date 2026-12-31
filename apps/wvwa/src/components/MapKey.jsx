@@ -95,8 +95,7 @@ export default function MapKey({
 
   const position = isMobile
     ? { top: 12, right: 12, alignItems: 'flex-end' }
-    // bottom clears the basemap attribution line
-    : { bottom: 36, right: 12, alignItems: 'flex-end' };
+    : { bottom: 16, right: 12, alignItems: 'flex-end' };
 
   if (!open) {
     return (
@@ -146,7 +145,7 @@ export default function MapKey({
       style={{
         position: 'absolute', zIndex: 25, ...position,
         width: isMobile ? 'min(320px, calc(100% - 24px))' : 300,
-        maxHeight: isMobile ? 'calc(100% - 24px)' : 'calc(100% - 52px)',
+        maxHeight: isMobile ? 'calc(100% - 24px)' : 'calc(100% - 32px)',
         overflowY: 'auto', overscrollBehavior: 'contain',
         ...CARD,
       }}

@@ -50,8 +50,7 @@ export default function MapControls({ map, mapLoaded, selectedAva, onSelectAva, 
 
   return (
     <div style={{
-      // bottom clears the basemap attribution line.
-      position: 'absolute', left: 16, bottom: 26, zIndex: 30,
+      position: 'absolute', left: 16, bottom: 16, zIndex: 30,
       display: 'flex', flexDirection: 'column', gap: 8,
     }}>
       {/* Compass dial — drag to rotate, click to reset north */}

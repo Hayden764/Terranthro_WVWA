@@ -358,7 +358,7 @@ export default function WVWAMapPage() {
         )}
 
         {/* Map — on mobile it ends above the sheet's resting height, so the
-            sheet never covers the whole map and the attribution stays legible.
+            sheet never covers the whole map.
             The hamburger is gone: the sheet's own handle is always on screen. */}
         <div style={{
           flex: 1, position: 'relative', overflow: 'hidden',

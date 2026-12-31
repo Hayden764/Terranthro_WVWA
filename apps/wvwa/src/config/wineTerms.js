@@ -1,5 +1,5 @@
 /**
- * Glossary for the explorer's "Wine Terms" section. Each term explains a word
+ * Glossary for the explorer's "What's this?" links. Each term explains a word
  * the site shows somewhere (vineyard cards, climate charts, map layers), in
  * plain language for someone new to wine. `id` is stable so other parts of the
  * app can point at a term later.

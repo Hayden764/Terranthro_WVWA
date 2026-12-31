@@ -3,8 +3,8 @@ import { alpha, border, interactive, ink, muted, parchment, TOKENS, TYPE } from 
 import { TERMS_BY_ID } from '../config/wineTerms';
 
 /**
- * Glossary pieces shared by the "Wine Terms" sidebar section and the
- * "What's this?" links on vineyard cards. Terms expand in place so reading
+ * Glossary pieces behind the "What's this?" links on vineyard cards, AVA
+ * pages and map layers. Terms expand in place so reading
  * one never navigates away from the card you were looking at.
  */
 

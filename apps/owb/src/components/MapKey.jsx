@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { alpha, border, interactive, interactiveSoft, ink, muted, parchment, MAP_GLASS, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { VINEYARD_THEMES, NO_DATA_COLOR, vineyardThemeLegend, overlayContrastColor } from '../config/vineyardThemes';
 import { CLIMATE_MAP_LAYERS, CLIMATE_MAP_GROUPS, VINTAGE_FIRST_YEAR, VINTAGE_LAST_YEAR, isVintageLayer } from '../config/climateMapConfig';
@@ -115,8 +115,22 @@ export default function MapKey({
     : null;
   const clearFilter = () => { onLegendSelectionChange?.(activeLayer, []); onTopoRangeChange?.(activeLayer, null); };
 
-  // bottom clears the basemap attribution line
-  const position = { bottom: 36, right: 12, alignItems: 'flex-end' };
+  const position = { bottom: 16, right: 12, alignItems: 'flex-end' };
+
+  const vineyardNote = vineyardTheme === 'hidden' ? 'hidden'
+    : contrast ? 'outlined'
+      : `${vineyardTheme === 'ownership' ? 'one colour each' : theme.short.toLowerCase()} · ${vineyardOutline ? 'outline' : 'filled'}`;
+
+  // The strip's Vineyards row opens the panel at its vineyard section, which
+  // sits below the layer's own legend.
+  const vineyardSectionRef = useRef(null);
+  const [vineyardJump, setVineyardJump] = useState(0);
+  useEffect(() => {
+    const el = vineyardSectionRef.current;
+    // Not scrollIntoView: that also scrolls the page's clipped containers
+    if (vineyardJump && el) el.parentElement.scrollTop = el.offsetTop - el.parentElement.offsetTop;
+  }, [vineyardJump]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openAtVineyards = () => { setOpen(true); setVineyardJump((n) => n + 1); };
 
   const mobileStrip = isMobile && activeLayer && (
     <div
@@ -125,9 +139,10 @@ export default function MapKey({
       className="map-glass"
       style={{
         ...CARD, position: 'absolute', zIndex: 24, left: 12, top: 'calc(var(--map-inset-top, 0px) + 10px)',
-        maxWidth: 'calc(100% - 24px)', minHeight: 40, display: 'flex', alignItems: 'center',
+        maxWidth: 'calc(100% - 24px)',
       }}
     >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 }}>
       {/* The name opens the Layers panel; the year and ✕ act on their own */}
       <button
         type="button"
@@ -153,6 +168,24 @@ export default function MapKey({
           style={{ ...iconButton, width: 38, height: 38 }}
         >✕</button>
       </span>
+      </div>
+      {/* Vineyard colours mean nothing in an open vineyard's terrain view */}
+      {!terrainView && (
+        <button
+          type="button"
+          onClick={openAtVineyards}
+          aria-label={`Vineyards: ${vineyardNote}. Open vineyard colours.`}
+          className="tx-link"
+          style={{ ...pillButton, width: '100%', minHeight: 38, padding: '0 12px', borderTop: `1px solid ${border}` }}
+        >
+          {/* same width as the layer ramp above, so the two names line up */}
+          <span style={{ width: 34, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
+            <ThemeSwatches themeId={vineyardTheme} values={vineyardThemeValues} outline={vineyardOutline} contrast={vineyardTheme === 'hidden' ? null : contrast} />
+          </span>
+          <span style={{ ...T.body, fontWeight: 650 }}>Vineyards</span>
+          <span style={{ ...T.small, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vineyardNote}</span>
+        </button>
+      )}
     </div>
   );
 
@@ -347,7 +380,7 @@ export default function MapKey({
             left: 12, right: 12, bottom: 'calc(var(--map-inset-bottom, 0px) + 10px)', maxHeight: '54%',
             background: 'var(--panel-surface, var(--color-parchment))', borderRadius: 14,
           } : {
-            bottom: 36, right: 12, width: 300, maxHeight: 'calc(100% - 52px)',
+            bottom: 16, right: 12, width: 300, maxHeight: 'calc(100% - 32px)',
           }),
         }}
       >
@@ -360,7 +393,7 @@ export default function MapKey({
           </button>
         </div>
         <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', minHeight: 0 }}>
-          {isMobile ? <>{layerSection}{vineyardSections}</> : <>{vineyardSections}{layerSection}</>}
+          {isMobile ? <>{layerSection}<div ref={vineyardSectionRef}>{vineyardSections}</div></> : <>{vineyardSections}{layerSection}</>}
         </div>
       </div>
     </>

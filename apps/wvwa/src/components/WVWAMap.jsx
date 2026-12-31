@@ -2451,6 +2451,9 @@ const WVWAMap = forwardRef(function WVWAMap({
       minPitch: 0,
       maxPitch: 85,
       projection: { type: 'globe' },
+      // No on-map credit button: credits are in the sidebar's About section
+      // (shared MapCredits.jsx)
+      attributionControl: false,
       // Attach the internal API key to our own vector-tile requests (the tile
       // endpoint sits behind requireApiKey; MapLibre can't set headers per
       // source, so we do it here). External tiles (basemap, terrain) untouched.

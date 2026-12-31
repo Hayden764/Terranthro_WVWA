@@ -24,6 +24,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiPost } from '@terranthro/shared/lib/api.js';
 import { alpha, border, crimson, interactive, ink, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const NOTES_MAX = 500;
 
@@ -388,7 +389,7 @@ export default function EditableBlocksTable({
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {status === 'success' && <span style={{ fontSize: 'var(--type-body-size)', color: UI.successText, fontWeight: 600 }}>{(onDirectApply || autoApply) ? '✓ Saved' : '✓ Submitted'}</span>}
+            {status === 'success' && <span style={{ fontSize: 'var(--type-body-size)', color: UI.successText, fontWeight: 600 }}>{(onDirectApply || autoApply) ? <><Icon name="check" /> Saved</> : <><Icon name="check" /> Submitted</>}</span>}
             {status === 'error' && <span style={{ fontSize: 'var(--type-body-size)', color: crimson }}>Error — try again</span>}
             <button
               onClick={() => { setEditMap({}); setNewRows([]); setDeletedIds([]); setStatus(null); onEditCancel?.(); }}
@@ -433,14 +434,14 @@ function BlockEditCard({ cardRef, title, displayName, rowData, topo, isNew, isDi
         </span>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {isNew ? (
-            <button onClick={onRemoveNew} title="Remove this new block" className="tx-link" style={textBtnStyle}>✕ Remove</button>
+            <button onClick={onRemoveNew} title="Remove this new block" className="tx-link" style={textBtnStyle}><Icon name="close" /> Remove</button>
           ) : (
             <>
-              {isDirty && <button onClick={onRevert} title="Discard changes to this block" className="tx-link" style={textBtnStyle}>↩ Revert</button>}
+              {isDirty && <button onClick={onRevert} title="Discard changes to this block" className="tx-link" style={textBtnStyle}><Icon name="undo" /> Revert</button>}
               {allowDelete && !isDirty && !isDeleted && <button onClick={onSplit} title="Split into two varietals" className="tx-box" style={splitBtnStyle}>Split</button>}
               {allowDelete && !isDirty && (
                 <button onClick={onToggleDelete} title={isDeleted ? 'Undo delete' : 'Delete this block'} style={{ ...textBtnStyle, color: isDeleted ? crimson : muted }}>
-                  {isDeleted ? '↩ Undo' : '🗑 Delete'}
+                  {isDeleted ? <><Icon name="undo" /> Undo</> : <><Icon name="trash" /> Delete</>}
                 </button>
               )}
             </>

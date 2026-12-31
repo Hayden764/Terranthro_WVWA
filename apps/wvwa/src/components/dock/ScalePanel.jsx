@@ -2,6 +2,7 @@ import { alpha, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { GLASS } from './glassTokens';
 import { TOPO_LAYER_TYPES } from '../../config/topographyConfig';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 import { panelCard } from '@terranthro/shared/styles/patterns.js';
 
 /**
@@ -34,7 +35,7 @@ export default function ScalePanel({ activeLayer, topoStats }) {
   if (!activeLayer) {
     return (
       <div style={{ padding: 16, textAlign: 'center' }}>
-        <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 8 }}>📊</div>
+        <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 8 }}><Icon name="chart" /></div>
         <div style={{ fontSize: 'var(--type-body-size)', color: GLASS.textDim, lineHeight: 1.6 }}>
           Activate a data layer from the <strong style={{ color: GLASS.text }}>Layers</strong> panel to see its colour scale here.
         </div>

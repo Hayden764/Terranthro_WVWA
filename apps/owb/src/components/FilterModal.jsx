@@ -14,6 +14,7 @@ import {
   activeFilterCount,
   hasActiveFilters,
 } from '../lib/useVineyardFilters';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const API_BASE = import.meta.env.DEV
   ? ''
@@ -364,7 +365,7 @@ export default function FilterModal({
               padding: 4,
             }}
           >
-            ✕
+            <Icon name="close" />
           </button>
         </div>
 

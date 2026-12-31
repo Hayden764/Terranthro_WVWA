@@ -17,6 +17,7 @@ import { alpha, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { apiJson, apiPost } from '@terranthro/shared/lib/api.js';
 import AdminGeometryDiffMap from './AdminGeometryDiffMap';
 import AdminBatchMap from './AdminBatchMap';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const REQUEST_TYPE_LABELS = {
   profile:            'Winery Profile',
@@ -125,7 +126,7 @@ export default function AdminRequestDetail() {
             )}
             {request.flag === 'acreage_change' && (
               <span style={{ ...TYPE.uiLabel, fontWeight: 700, color: TOKENS.warning, background: alpha(TOKENS.warning, 0.12), border: `1px solid ${alpha(TOKENS.warning, 0.25)}`, borderRadius: 4, padding: '2px 7px' }}>
-                ⚠ Acreage Δ{request.flag_detail?.pct_change != null ? ` ${request.flag_detail.pct_change > 0 ? '+' : ''}${request.flag_detail.pct_change}%` : ''}
+                <Icon name="warning" /> Acreage Δ{request.flag_detail?.pct_change != null ? ` ${request.flag_detail.pct_change > 0 ? '+' : ''}${request.flag_detail.pct_change}%` : ''}
               </span>
             )}
           </h1>
@@ -160,7 +161,7 @@ export default function AdminRequestDetail() {
       {isAutoApplied && (
         <div style={{ ...infoBox, borderColor: alpha(TOKENS.electricBlue, 0.3), background: alpha(TOKENS.electricBlue, 0.06), marginBottom: 20 }}>
           <p style={{ margin: 0, fontSize: 'var(--type-mono-size)', color: alpha(TOKENS.parchment, 0.82), lineHeight: 1.5 }}>
-            ⚡ <strong>Applied immediately</strong> by the winery — no approval was required. Review the change below; if it looks wrong, reach out to the winery or use <strong>Revert</strong> to restore the previous values.
+            <Icon name="bolt" /> <strong>Applied immediately</strong> by the winery — no approval was required. Review the change below; if it looks wrong, reach out to the winery or use <strong>Revert</strong> to restore the previous values.
           </p>
         </div>
       )}
@@ -219,7 +220,7 @@ export default function AdminRequestDetail() {
               padding: '7px 12px', marginBottom: 12,
               display: 'flex', alignItems: 'center', gap: 8,
             }}>
-              <span>✎ Approving {editedOps.length} of {(request.payload?.ops || []).length} ops (edited)</span>
+              <span><Icon name="pencil" /> Approving {editedOps.length} of {(request.payload?.ops || []).length} ops (edited)</span>
               <button
                 onClick={() => setEditedOps(null)}
                 style={{ marginLeft: 'auto', background: 'none', border: 'none', color: TOKENS.warning, cursor: 'pointer', fontSize: 'var(--type-ui-label-size)', textDecoration: 'underline' }}
@@ -236,14 +237,14 @@ export default function AdminRequestDetail() {
                 disabled={actionStatus === 'working'}
                 style={approveBtnStyle}
               >
-                {actionStatus === 'working' ? 'Working…' : '✓ Approve'}
+                {actionStatus === 'working' ? 'Working…' : <><Icon name="check" /> Approve</>}
               </button>
               <button
                 onClick={() => setShowRejectBox(true)}
                 disabled={actionStatus === 'working'}
                 style={rejectBtnStyle}
               >
-                ✕ Reject
+                <Icon name="close" /> Reject
               </button>
             </div>
           ) : (
@@ -283,7 +284,7 @@ export default function AdminRequestDetail() {
           )}
           {!showRevertBox ? (
             <button onClick={() => setShowRevertBox(true)} disabled={actionStatus === 'working'} style={rejectBtnStyle}>
-              ↩ Revert this change
+              <Icon name="undo" /> Revert this change
             </button>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
@@ -359,7 +360,7 @@ function AdminEntityHistory({ entityType, entityId, currentRequestId }) {
     cursor: 'pointer', userSelect: 'none',
   };
   const titleStyle = { ...TYPE.uiLabel, fontWeight: 600, color: TOKENS.parchment };
-  const chevron = open ? '▲' : '▼';
+  const chevron = open ? <Icon name="chevron-up" /> : <Icon name="chevron-down" />;
 
   const fmtDate = iso => {
     if (!iso) return '—';
@@ -700,7 +701,7 @@ function AdminBatchDiffSection({ ops, isPending, onOpsChange }) {
                       <span style={{ fontSize: 'var(--type-ui-label-size)', fontWeight: 700, color: TOKENS.warning, background: 'rgba(251,191,36,0.10)', borderRadius: 3, padding: '1px 5px' }}>EDITED</span>
                     )}
                     {(isGeom || isAdd) && !isExcluded && (
-                      <span style={{ fontSize: 'var(--type-ui-label-size)', color: TOKENS.ghost }}>{isActiveGeom ? '◉' : '○'}</span>
+                      <span style={{ fontSize: 'var(--type-ui-label-size)', color: TOKENS.ghost }}>{isActiveGeom ? <Icon name="circle-dot" /> : <Icon name="circle" />}</span>
                     )}
 
                     {/* Action buttons — stop propagation so they don't trigger map focus */}
@@ -716,7 +717,7 @@ function AdminBatchDiffSection({ ops, isPending, onOpsChange }) {
                               borderRadius: 4, color: isEditOpen ? TOKENS.warning : TOKENS.ghost,
                               cursor: 'pointer', fontSize: 'var(--type-ui-label-size)', padding: '2px 6px',
                             }}
-                          >✎</button>
+                          ><Icon name="pencil" /></button>
                         )}
                         {hasEdits && !isExcluded && (
                           <button
@@ -726,7 +727,7 @@ function AdminBatchDiffSection({ ops, isPending, onOpsChange }) {
                               background: alpha(TOKENS.parchment, 0.04), border: `1px solid ${alpha(TOKENS.parchment, 0.10)}`,
                               borderRadius: 4, color: TOKENS.ghost, cursor: 'pointer', fontSize: 'var(--type-ui-label-size)', padding: '2px 6px',
                             }}
-                          >↺</button>
+                          ><Icon name="reset" /></button>
                         )}
                         <button
                           onClick={() => toggleExclude(i)}
@@ -737,7 +738,7 @@ function AdminBatchDiffSection({ ops, isPending, onOpsChange }) {
                             borderRadius: 4, color: isExcluded ? TOKENS.success : TOKENS.danger,
                             cursor: 'pointer', fontSize: 'var(--type-ui-label-size)', padding: '2px 6px',
                           }}
-                        >{isExcluded ? '+ Include' : '✕ Skip'}</button>
+                        >{isExcluded ? '+ Include' : <><Icon name="close" /> Skip</>}</button>
                       </div>
                     )}
                   </div>
@@ -745,7 +746,7 @@ function AdminBatchDiffSection({ ops, isPending, onOpsChange }) {
                   {/* Delete warning */}
                   {isDel && !isExcluded && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 'var(--type-body-size)' }}>
-                      <span style={{ fontSize: 'var(--type-body-size)' }}>⚠</span>
+                      <span style={{ fontSize: 'var(--type-body-size)' }}><Icon name="warning" /></span>
                       <span style={{ color: TOKENS.danger }}>This block will be permanently deleted from the database.</span>
                     </div>
                   )}
@@ -767,7 +768,7 @@ function AdminBatchDiffSection({ ops, isPending, onOpsChange }) {
                       </span>
                       {acreDelta != null && Math.abs(acreDelta) >= 5 && (
                         <span style={{ fontSize: 'var(--type-ui-label-size)', fontWeight: 700, color: TOKENS.warning, background: 'rgba(234,179,8,0.10)', borderRadius: 4, padding: '1px 5px', border: '1px solid rgba(234,179,8,0.2)' }}>
-                          ⚠ {acreDelta > 0 ? '+' : ''}{Math.round(acreDelta * 10) / 10}%
+                          <Icon name="warning" /> {acreDelta > 0 ? '+' : ''}{Math.round(acreDelta * 10) / 10}%
                         </span>
                       )}
                       {acreDelta != null && Math.abs(acreDelta) < 5 && (
@@ -1051,7 +1052,7 @@ function GeoJsonDownload({ label, geometry }) {
   }
   return (
     <button onClick={download} style={{ ...outlineBtn, fontSize: 'var(--type-ui-label-size)' }}>
-      ↓ {label}
+      <Icon name="download" /> {label}
     </button>
   );
 }

@@ -1,5 +1,6 @@
 import { alpha, border, crimson, ink, muted, parchment, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { WV_SUB_AVAS } from '../config/topographyConfig';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // UI constants for modal styling
 const UI = {
@@ -65,7 +66,7 @@ export default function AVAListModal({ isOpen, onClose, onSelect }) {
               {WV_SUB_AVAS.length} American Viticultural Areas
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             style={{
               background: UI.closeBtn,
@@ -81,7 +82,7 @@ export default function AVAListModal({ isOpen, onClose, onSelect }) {
               justifyContent: 'center',
             }}
           >
-            ×
+            <Icon name="close" />
           </button>
         </div>
 

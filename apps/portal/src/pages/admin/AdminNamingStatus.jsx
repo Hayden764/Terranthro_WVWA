@@ -16,6 +16,7 @@ import maplibregl from 'maplibre-gl';
 import { alpha, ink, muted, border, parchment } from '@terranthro/shared/styles/tokens.js';
 import { apiJson } from '@terranthro/shared/lib/api.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY;
 
@@ -262,7 +263,7 @@ export default function AdminNamingStatus() {
               <span style={{ width: 10, height: 10, borderRadius: 2, background: COLOR_BY_STATE[selected.status] }} />
               <strong style={{ fontSize: 'var(--type-body-size)', flex: 1 }}>{selected.name || 'Not yet named'}</strong>
               <button type="button" onClick={() => setSelected(null)} aria-label="Close"
-                style={{ border: 'none', background: 'none', color: muted, cursor: 'pointer', fontSize: 16 }}>×</button>
+                style={{ border: 'none', background: 'none', color: muted, cursor: 'pointer', fontSize: 16 }}><Icon name="close" /></button>
             </div>
             <Row k="Org" v={selected.org || '—'} />
             <Row k="Polygons" v={selected.polygons} />

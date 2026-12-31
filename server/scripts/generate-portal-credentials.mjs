@@ -181,7 +181,7 @@ async function main() {
     );
     if (!DRY_RUN && issued.length > 0) {
       console.log(`Wrote ${issued.length} credentials → ${OUT_PATH}`);
-      console.log('⚠ Contains plaintext temp passwords — distribute securely, do not commit.');
+      console.log('Warning: contains plaintext temp passwords — distribute securely, do not commit.');
     }
   } finally {
     client.release();

@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useState, useCallback } from 'react';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const PANEL = {
   position: 'absolute',
@@ -139,7 +140,7 @@ export default function CameraDebug({ map, mapLoaded }) {
       <div style={{ display: 'flex', gap: 4 }}>
         {visible && (
           <button style={COPY_BTN} onClick={handleCopy}>
-            {copied ? '✓ copied' : 'copy'}
+            {copied ? <><Icon name="check" /> copied</> : 'copy'}
           </button>
         )}
         <button style={TOGGLE_BTN} onClick={() => setVisible(v => !v)}>

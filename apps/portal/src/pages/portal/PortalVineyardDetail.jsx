@@ -10,6 +10,7 @@ import EditableBlocksTable from '../../components/EditableBlocksTable';
 import ParcelHistorySection from '../../components/ParcelHistorySection';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import { combineTopo, polygonsFromBlocks, elevationChip, slopeChip, aspectChip } from '../../lib/terrainChips.jsx';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // Vineyards describe elevation as a range, never an average: "334–378 ft".
 function fmtElevRange(min, max) {
@@ -277,7 +278,7 @@ export default function PortalVineyardDetail() {
             <div style={pendingOverlayStyle}>
               {pendingGeometry && (
                 <PendingCard
-                  title="⚠ Review boundary change"
+                  title={<><Icon name="warning" /> Review boundary change</>}
                   body="Your boundary change will be sent to admin for approval. Add an optional note explaining the correction."
                   notePlaceholder="Optional: describe what changed and why"
                   noteValue={pendingGeometry.notes}
@@ -291,7 +292,7 @@ export default function PortalVineyardDetail() {
               )}
               {pendingSplit && (
                 <PendingCard
-                  title="✂ Confirm parcel split"
+                  title={<><Icon name="scissors" /> Confirm parcel split</>}
                   body={pendingSplit.polygon_a
                     ? 'Two sub-parcels were computed from your split line. Add an optional note for the admin.'
                     : 'The split line was recorded. Admin will apply the split manually. Add an optional note below.'}
@@ -399,12 +400,12 @@ export default function PortalVineyardDetail() {
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--type-display-italic-size)', color: ink, margin: 0 }}>
               {vineyard.vineyard_name || 'Unnamed Parcel'}
             </h1>
-            <button onClick={startRename} className="tx-box tx-link" style={editNameBtnStyle} title="Rename this vineyard">✎ Edit name</button>
+            <button onClick={startRename} className="tx-box tx-link" style={editNameBtnStyle} title="Rename this vineyard"><Icon name="pencil" /> Edit name</button>
           </div>
         )}
         {renameStatus === 'success' && (
           <p style={{ fontSize: 'var(--type-mono-size)', color: TOKENS.success, fontWeight: 500, marginTop: 4 }}>
-            ✓ Name updated
+            <Icon name="check" /> Name updated
           </p>
         )}
         {renameStatus === 'error' && (
@@ -429,7 +430,7 @@ export default function PortalVineyardDetail() {
         <Section
           title="Blocks"
           action={vineyard.blocks.length > 0 && !editingBlocks ? (
-            <button onClick={() => setEditingBlocks(true)} style={smallBtnStyle}>✎ Edit table</button>
+            <button onClick={() => setEditingBlocks(true)} style={smallBtnStyle}><Icon name="pencil" /> Edit table</button>
           ) : editingBlocks ? (
             <span style={{ fontSize: 'var(--type-mono-size)', color: muted }}>Editing…</span>
           ) : null}
@@ -489,7 +490,7 @@ function StatusBanner({ statuses }) {
   return (
     <div style={{ marginTop: 12 }}>
       {active.map((msg) => (
-        <p key={msg} style={{ fontSize: 'var(--type-mono-size)', color: TOKENS.success, fontWeight: 500, margin: '2px 0' }}>✓ {msg}</p>
+        <p key={msg} style={{ fontSize: 'var(--type-mono-size)', color: TOKENS.success, fontWeight: 500, margin: '2px 0' }}><Icon name="check" /> {msg}</p>
       ))}
     </div>
   );
@@ -527,7 +528,7 @@ function Section({ title, children, action, collapsible = false, defaultOpen = t
           aria-expanded={collapsible ? isOpen : undefined}
           onKeyDown={collapsible ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o); } } : undefined}
         >
-          {collapsible && <span style={{ color: muted, marginRight: 6, fontSize: 14 }}>{isOpen ? '▾' : '▸'}</span>}
+          {collapsible && <span style={{ color: muted, marginRight: 6, fontSize: 14 }}>{isOpen ? <Icon name="chevron-down" /> : <Icon name="chevron-right" />}</span>}
           <span className="tx-title">{title}</span>
         </h2>
         {action}

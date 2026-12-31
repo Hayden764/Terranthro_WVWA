@@ -6,6 +6,7 @@ import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const API_BASE = import.meta.env.DEV
   ? ''
@@ -836,7 +837,7 @@ export default function EditorPage() {
                 onClick={() => setConfirmDelete((v) => !v)}
                 style={{ ...btnStyle(TOKENS.dangerDim, TOKENS.dangerDim), color: TOKENS.danger, fontSize: 'var(--type-body-size)', border: `1px solid ${TOKENS.danger}` }}
               >
-                🗑 Delete Block
+                <Icon name="trash" /> Delete Block
               </button>
             )}
             {stagedOps.some((o) => o.op === 'delete' && o.parcel_id === selectedParcel.properties.id) && (
@@ -860,7 +861,7 @@ export default function EditorPage() {
                 onClick={() => setShowSplitModal(true)}
                 style={{ ...btnStyle(TOKENS.amber, TOKENS.amber), fontSize: 'var(--type-body-size)' }}
               >
-                ✂️ Split Polygon
+                <Icon name="scissors" /> Split Polygon
               </button>
             )}
 
@@ -879,7 +880,7 @@ export default function EditorPage() {
                     opacity: isEditing && tab !== 'geometry' ? 0.4 : 1,
                   }}
                 >
-                  {tab === 'geometry' ? '⬡ Geometry' : '✎ Metadata'}
+                  {tab === 'geometry' ? <><Icon name="hexagon" /> Geometry</> : <><Icon name="pencil" /> Metadata</>}
                 </button>
               ))}
             </div>
@@ -892,7 +893,7 @@ export default function EditorPage() {
                 ) : (
                   <>
                     <div style={{ fontSize: 'var(--type-ui-label-size)', color: TOKENS.warning, background: TOKENS.warningDim, border: `1px solid ${TOKENS.warning}`, borderRadius: 5, padding: '6px 9px' }}>
-                      ✏ Editing — drag vertices to reshape
+                      <Icon name="pencil" /> Editing — drag vertices to reshape
                     </div>
                     <button onClick={handleSave} disabled={saveStatus === 'staging'} style={btnStyle(saveStatus === 'staging' ? TOKENS.vividGreen : TOKENS.success, TOKENS.vividGreen)}>
                       {saveStatus === 'staging' ? 'Staging…' : 'Stage Geometry'}
@@ -1000,7 +1001,7 @@ export default function EditorPage() {
                 }}
                 style={{ ...btnStyle(TOKENS.amber, TOKENS.amber), fontSize: 'var(--type-body-size)', margin: '8px 0' }}
               >
-                📋 Clone Metadata from Selected
+                <Icon name="copy" /> Clone Metadata from Selected
               </button>
             )}
             <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
@@ -1027,10 +1028,10 @@ export default function EditorPage() {
                     <span style={{ ...TYPE.uiLabel, color: op.op === 'geometry' ? TOKENS.electricBlue : op.op === 'add' ? TOKENS.success : op.op === 'delete' ? TOKENS.danger : TOKENS.violet, fontWeight: 600 }}>{op.op}</span>
                     <span style={{ fontSize: 'var(--type-ui-label-size)', color: TOKENS.muted, marginLeft: 6 }}>{op.parcel_name}</span>
                   </div>
-                  <button
+                  <button aria-label="Remove this staged change"
                     onClick={() => setStagedOps((prev) => prev.filter((_, j) => j !== i))}
                     style={{ background: 'none', border: 'none', color: TOKENS.muted, cursor: 'pointer', fontSize: 'var(--type-body-size)', padding: '0 2px', lineHeight: 1 }}
-                  >×</button>
+                  ><Icon name="close" /></button>
                 </div>
               ))}
             </div>
@@ -1039,7 +1040,7 @@ export default function EditorPage() {
               disabled={pushStatus === 'pushing'}
               style={{ ...btnStyle(pushStatus === 'pushing' ? TOKENS.warning : TOKENS.amber, TOKENS.warning), fontSize: 'var(--type-body-size)', fontWeight: 700 }}
             >
-              {pushStatus === 'pushing' ? 'Submitting…' : `↑ Push ${stagedOps.length} Change${stagedOps.length !== 1 ? 's' : ''} for Review`}
+              {pushStatus === 'pushing' ? 'Submitting…' : <><Icon name="upload" /> {`Push ${stagedOps.length} Change${stagedOps.length !== 1 ? 's' : ''} for Review`}</>}
             </button>
             {pushMessage && (
               <div style={{ marginTop: 6, fontSize: 'var(--type-ui-label-size)', color: pushStatus === 'error' ? TOKENS.danger : pushStatus === 'done' ? TOKENS.success : TOKENS.muted, background: TOKENS.surfaceRaised, borderRadius: 5, padding: '5px 8px', lineHeight: 1.5 }}>

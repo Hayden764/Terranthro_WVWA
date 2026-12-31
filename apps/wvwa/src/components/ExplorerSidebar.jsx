@@ -22,6 +22,7 @@ import { apiJson } from '@terranthro/shared/lib/api.js';
 import { TERROIR_TERM_IDS, VINTAGE_TERM_IDS, AVA_TERM_IDS, CLIMATE_LAYER_TERM_IDS, TOPO_LAYER_TERM_IDS, EARTH_LAYER_TERM_IDS } from '../config/wineTerms';
 import TermHelp from './TermHelp';
 import MapCredits from '@terranthro/shared/components/MapCredits.jsx';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // ── Design tokens (light‑mode, eggshell base) ────────────────────────────
 const T = {
@@ -138,7 +139,7 @@ const BackBtn = ({ onClick }) => (
     }}
     className="tx-link"
   >
-    <span style={{ fontSize: 'var(--type-body-size)', lineHeight: 1 }}>‹</span> Back
+    <span style={{ fontSize: 'var(--type-body-size)', lineHeight: 1 }}><Icon name="chevron-left" /></span> Back
   </button>
 );
 
@@ -506,13 +507,13 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {listing.phone && (
             <a href={`tel:${listing.phone}`} className="tx-link" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--type-mono-size)', color: ink, textDecoration: 'none' }}>
-              <span>📞</span> {listing.phone}
+              <span><Icon name="phone" /></span> {listing.phone}
             </a>
           )}
           {listing.url && (
             <a href={listing.url} target="_blank" rel="noopener noreferrer"
               className="tx-box" style={{ display: 'block', padding: '8px 14px', background: crimson, color: parchment, border: '1px solid transparent', borderRadius: 8, fontSize: 'var(--type-mono-size)', fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>
-              Visit Website ↗
+              Visit Website <Icon name="external" />
             </a>
           )}
         </div>
@@ -521,7 +522,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
         {vineyardGroups.length > 0 && (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <span style={T.sectionLabel}>🍇 Estate Vineyard{vineyardGroups.length !== 1 ? 's' : ''}</span>
+              <span style={T.sectionLabel}><Icon name="grapes" size={15} /> Estate Vineyard{vineyardGroups.length !== 1 ? 's' : ''}</span>
               {vineyardGroups.length > 1 && (
                 <button
                   onClick={() => onViewAllVineyards?.(selectedVineyards)}
@@ -532,7 +533,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                     padding: '3px 8px', cursor: 'pointer', fontFamily: 'var(--font-sans)',
                   }}
                 >
-                  ⌖ View all {vineyardGroups.length}
+                  <Icon name="focus" /> View all {vineyardGroups.length}
                 </button>
               )}
             </div>
@@ -715,7 +716,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
                             </div>
                           )}
                         </div>
-                        <span style={{ fontSize: 'var(--type-ui-label-size)', color: muted, flexShrink: 0 }}>{isExpanded ? '▾' : '▸'}</span>
+                        <span style={{ fontSize: 'var(--type-ui-label-size)', color: muted, flexShrink: 0 }}>{isExpanded ? <Icon name="chevron-down" /> : <Icon name="chevron-right" />}</span>
                       </div>
 
                       {/* Expanded content */}
@@ -765,7 +766,7 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
         {sourcedFrom.length > 0 && (
           <div style={{ marginTop: 8 }}>
             <div style={{ marginBottom: 8 }}>
-              <span style={T.sectionLabel}>🍷 Sourced From</span>
+              <span style={T.sectionLabel}><Icon name="wine" size={14} /> Sourced From</span>
             </div>
             {(() => {
               // Group by source winery
@@ -967,7 +968,7 @@ function ParcelBlockView({ parcel, onBack, onVineyardHover, onViewAllVineyards }
                 <tr>
                   {COL_DEFS.map(c => (
                     <th key={c.key} className={`tx-link${sort.key === c.key ? ' is-active' : ''}`} style={thStyle(c.key)} onClick={() => toggleSort(c.key)}>
-                      {c.label}{sort.key === c.key ? (sort.dir === 1 ? ' ▴' : ' ▾') : ''}
+                      {c.label}{sort.key === c.key ? (sort.dir === 1 ? <> <Icon name="chevron-up" /></> : <> <Icon name="chevron-down" /></>) : ''}
                     </th>
                   ))}
                   <th style={{ ...thStyle(null), cursor: 'default' }}>Sold To</th>
@@ -1017,12 +1018,12 @@ function VintageYearPicker({ year, onChange }) {
   return (
     <div style={{ padding: '8px 4px 2px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <button type="button" aria-label="Previous vintage" className="tx-box tx-link" style={btn} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}>‹</button>
+        <button type="button" aria-label="Previous vintage" className="tx-box tx-link" style={btn} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}><Icon name="chevron-left" /></button>
         <div style={{ flex: 1, textAlign: 'center' }}>
           <div style={T.sectionLabel}>Vintage</div>
           <div style={{ fontSize: 20, fontWeight: 700, color: ink, fontVariantNumeric: 'tabular-nums' }}>{year}</div>
         </div>
-        <button type="button" aria-label="Next vintage" className="tx-box tx-link" style={btn} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}>›</button>
+        <button type="button" aria-label="Next vintage" className="tx-box tx-link" style={btn} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}><Icon name="chevron-right" /></button>
         <button
           type="button"
           aria-label={playing ? 'Pause' : 'Play through every vintage'}
@@ -1030,7 +1031,7 @@ function VintageYearPicker({ year, onChange }) {
           className={`tx-fill${playing ? ' is-active' : ''}`}
           style={btn}
           onClick={togglePlay}
-        >{playing ? '❚❚' : '▶'}</button>
+        >{playing ? <Icon name="pause" /> : <Icon name="play" />}</button>
       </div>
       <input
         type="range" min={VINTAGE_FIRST_YEAR} max={VINTAGE_LAST_YEAR} value={year}
@@ -1921,7 +1922,7 @@ export default function ExplorerSidebar({
                 fontSize: 'var(--type-display-italic-size)', flexShrink: 0,
               }}
             >
-              ‹
+              <Icon name="chevron-left" />
             </button>
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -1943,7 +1944,7 @@ export default function ExplorerSidebar({
                 fontSize: 'var(--type-display-italic-size)', flexShrink: 0, lineHeight: 1,
               }}
             >
-              ⌄
+              <Icon name="chevron-down" />
             </button>
           )}
         </div>
@@ -2035,7 +2036,7 @@ export default function ExplorerSidebar({
                   <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>{WV_SUB_AVAS.length} viticultural areas</div>
                 </div>
               </div>
-              <span style={{ fontSize: 'var(--type-display-italic-size)', color: muted }}>›</span>
+              <Icon name="chevron-right" size={14} />
             </button>
 
             {/* Enhanced: Wineries nav row */}
@@ -2061,7 +2062,7 @@ export default function ExplorerSidebar({
                   <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>{wineryCount > 0 ? `${wineryCount} in the valley` : 'Browse all wineries'}</div>
                 </div>
               </div>
-              <span style={{ fontSize: 'var(--type-display-italic-size)', color: muted }}>›</span>
+              <Icon name="chevron-right" size={14} />
             </button>
 
             {/* Enhanced: Data Layers nav row */}
@@ -2129,7 +2130,7 @@ export default function ExplorerSidebar({
                     width: 36, height: 36, borderRadius: 10, flexShrink: 0,
                     background: UI.buttonBg2, border: `1px solid ${border}`,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--type-display-italic-size)',
-                  }}>ℹ️</div>
+                  }}><Icon name="info" size={17} /></div>
                   <div style={{ textAlign: 'left' }}>
                     <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>About &amp; Legend</div>
                     <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>Data sources &amp; map key</div>
@@ -2193,7 +2194,7 @@ export default function ExplorerSidebar({
                               {subtitle}
                             </div>
                           </div>
-                          <span style={{ fontSize: 'var(--type-ui-label-size)', color: muted, flexShrink: 0 }}>›</span>
+                          <span style={{ fontSize: 'var(--type-ui-label-size)', color: muted, flexShrink: 0 }}><Icon name="chevron-right" /></span>
                         </div>
                       </div>
                     </div>

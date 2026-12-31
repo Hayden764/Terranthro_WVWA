@@ -12,6 +12,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { alpha, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { apiJson, apiPost, apiUrl } from '@terranthro/shared/lib/api.js';
 import { STATUS, fmtDate, lineLabel, money, targetText } from '../../lib/contractFormat';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 async function apiPatch(path, body) {
   return apiJson(path, { method: 'PATCH', body: JSON.stringify(body) });
@@ -154,7 +155,7 @@ function MilestoneRow({ m, act }) {
         <span style={{ display: 'block', fontSize: 'var(--type-body-size)', color: TOKENS.parchment }}>{m.title}</span>
         <span style={{ display: 'block', fontSize: 'var(--type-mono-size)', color: TOKENS.muted }}>
           {money(m.amount)} · {m.target_date ? `target ${targetText(m)}` : targetText(m)}
-          {saved && <span style={{ color: TOKENS.success }}> · Saved ✓</span>}
+          {saved && <span style={{ color: TOKENS.success }}> · Saved <Icon name="check" /></span>}
         </span>
         </span>
       </span>
@@ -267,7 +268,7 @@ function ReleasesEditor({ contractId, milestones, act }) {
               <button style={primaryBtn} onClick={() => confirm(`Publish "${r.label}" to OWB? Its figures become part of the record.`)
                 && run(() => apiPost(`/api/admin/contracts/releases/${r.id}/publish`, {}))}>Publish</button>
               <button aria-label={`Delete ${r.label}`} style={xBtn} onClick={() => confirm(`Delete draft "${r.label}"?`)
-                && run(() => apiDelete(`/api/admin/contracts/releases/${r.id}`))}>×</button>
+                && run(() => apiDelete(`/api/admin/contracts/releases/${r.id}`))}><Icon name="close" /></button>
             </>
           )}
           {viewing === r.id && <ReleaseFigures releaseId={r.id} />}

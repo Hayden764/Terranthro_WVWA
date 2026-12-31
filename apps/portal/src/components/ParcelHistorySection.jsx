@@ -10,6 +10,7 @@
 import { useState, useCallback } from 'react';
 import { apiJson } from '@terranthro/shared/lib/api.js';
 import { border, ink, muted, parchment, TOKENS } from '@terranthro/shared/styles/tokens.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const REQUEST_TYPE_LABELS = {
   profile:             'Winery Profile',
@@ -141,7 +142,7 @@ export default function ParcelHistorySection({ parcelId }) {
         }}
       >
         <span className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>Edit History</span>
-        <span style={{ fontSize: 'var(--type-body-size)', color: muted }}>{open ? '▲' : '▼'}</span>
+        <span style={{ fontSize: 'var(--type-body-size)', color: muted }}>{open ? <Icon name="chevron-up" /> : <Icon name="chevron-down" />}</span>
       </button>
 
       {open && (

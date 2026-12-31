@@ -30,6 +30,7 @@ import { getVineyardFeatureBounds } from '../lib/vineyardBounds';
 import {
   buildPassiveReferenceVineyardFilter,
 } from '../lib/datasetFilters';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // In dev, always use relative API paths through the Vite proxy.
 // In production, use VITE_API_BASE_URL if provided.
@@ -110,11 +111,11 @@ function countVineyardGroups(features = []) {
 
 // ── Listing categories ────────────────────────────────────────────────────
 export const LISTING_CATEGORIES = {
-  hotel:      { label: 'Hotel / Inn',        color: TOKENS.amber, icon: '🏨', emoji: '🏨' },
-  restaurant: { label: 'Restaurant / Dining', color: TOKENS.vividGreen, icon: '🍽️', emoji: '🍽️' },
-  tasting:    { label: 'Tasting Room',        color: TOKENS.violet, icon: '🍷', emoji: '🍷' },
-  winery:     { label: 'Winery / Vineyard',   color: crimson, icon: '🍇', emoji: '🍇' },
-  other:      { label: 'Other',               color: muted, icon: '📍', emoji: '📍' },
+  hotel:      { label: 'Hotel / Inn',        color: TOKENS.amber, icon: 'bed' },
+  restaurant: { label: 'Restaurant / Dining', color: TOKENS.vividGreen, icon: 'utensils' },
+  tasting:    { label: 'Tasting Room',        color: TOKENS.violet, icon: 'wine' },
+  winery:     { label: 'Winery / Vineyard',   color: crimson, icon: 'grapes' },
+  other:      { label: 'Other',               color: muted, icon: 'pin' },
 };
 
 const UI = {
@@ -890,7 +891,7 @@ function RightContextPanel({ listing, activeLayer, topoStats, selectedAva, viney
           /* Tab bar */
           <div style={{ display: 'flex' }}>
             {[
-              { id: 'listing', icon: cat?.icon ?? '📍', label: 'Listing' },
+              { id: 'listing', icon: cat?.icon ?? 'pin', label: 'Listing' },
               { id: 'layer',   icon: getLayerIcon(activeLayer), label: getLayerLabel(activeLayer) },
             ].map(t => {
               const isActive = resolvedTab === t.id;
@@ -918,7 +919,7 @@ function RightContextPanel({ listing, activeLayer, topoStats, selectedAva, viney
                     transition: 'color 0.15s, border-color 0.15s, background 0.15s',
                   }}
                 >
-                  <span style={{ fontSize: 'var(--type-mono-size)' }}>{t.icon}</span>
+                  <span style={{ fontSize: 'var(--type-mono-size)' }}><Icon name={t.icon} /></span>
                   {t.label}
                   {/* Per-tab close × */}
                   <span
@@ -937,7 +938,7 @@ function RightContextPanel({ listing, activeLayer, topoStats, selectedAva, viney
                     }}
                     onMouseEnter={e => e.currentTarget.style.opacity = '1'}
                     onMouseLeave={e => e.currentTarget.style.opacity = '0.5'}
-                  >✕</span>
+                  ><Icon name="close" /></span>
                 </button>
               );
             })}
@@ -947,7 +948,7 @@ function RightContextPanel({ listing, activeLayer, topoStats, selectedAva, viney
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 'var(--type-display-italic-size)' }}>
-                {resolvedTab === 'listing' ? (cat?.icon ?? '📍') : getLayerIcon(activeLayer)}
+                <Icon name={resolvedTab === 'listing' ? (cat?.icon ?? 'pin') : getLayerIcon(activeLayer)} />
               </span>
               <div>
                 <div style={{ ...TYPE.uiLabel, color: UI.tabIdleText, lineHeight: 1, marginBottom: 2 }}>
@@ -972,7 +973,7 @@ function RightContextPanel({ listing, activeLayer, topoStats, selectedAva, viney
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 lineHeight: 1, flexShrink: 0,
               }}
-            >✕</button>
+            ><Icon name="close" /></button>
           </div>
         )}
       </div>
@@ -992,13 +993,13 @@ function RightContextPanel({ listing, activeLayer, topoStats, selectedAva, viney
 
 /* ── Helpers ──────────────────────────────────────────────────────────── */
 const LAYER_META = {
-  elevation: { icon: '⛰️',  label: 'Elevation' },
-  slope:     { icon: '📐', label: 'Slope' },
-  aspect:    { icon: '🧭', label: 'Aspect' },
+  elevation: { icon: 'mountain',  label: 'Elevation' },
+  slope:     { icon: 'slope', label: 'Slope' },
+  aspect:    { icon: 'compass', label: 'Aspect' },
   ...Object.fromEntries(Object.values(EARTH_LAYER_TYPES).map(t => [t.id, { icon: t.icon, label: t.label }])),
   ...Object.fromEntries(Object.values(CLIMATE_MAP_LAYERS).map(t => [t.id, { icon: t.icon, label: t.label }])),
 };
-function getLayerIcon(id)  { return LAYER_META[id]?.icon  ?? '🗺️'; }
+function getLayerIcon(id)  { return LAYER_META[id]?.icon  ?? 'map'; }
 function getLayerLabel(id) { return LAYER_META[id]?.label ?? id; }
 
 /* ── Listing tab ──────────────────────────────────────────────────────── */
@@ -1080,13 +1081,13 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
 
         {listing.phone && (
           <a href={`tel:${listing.phone}`} className="tx-link" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--type-body-size)', color: UI.phoneText, textDecoration: 'none', marginBottom: 10 }}>
-            📞 {listing.phone}
+            <Icon name="phone" /> {listing.phone}
           </a>
         )}
 
         {listing.url && (
           <a href={listing.url} target="_blank" rel="noopener noreferrer" className="tx-box" style={{ display: 'block', padding: '7px 14px', border: '1px solid transparent', background: cat.color, color: UI.white, borderRadius: 8, fontSize: 'var(--type-body-size)', fontWeight: 600, textDecoration: 'none', textAlign: 'center', marginTop: 4 }}>
-            Visit Website ↗
+            Visit Website <Icon name="external" />
           </a>
         )}
 
@@ -1095,7 +1096,7 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
           <div style={{ marginTop: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <div style={{ ...TYPE.uiLabel, color: UI.sectionLabel }}>
-                🍇 Estate Vineyard{vineyards.length > 1 ? 's' : ''}
+                <Icon name="grapes" size={15} /> Estate Vineyard{vineyards.length > 1 ? 's' : ''}
               </div>
               {vineyards.length > 1 && (
                 <button
@@ -1120,7 +1121,7 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
                   className="tx-box tx-link"
                   title="Fit map to all estate parcels"
                 >
-                  ⌖ View All
+                  <Icon name="focus" /> View All
                 </button>
               )}
             </div>
@@ -1237,7 +1238,7 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
                       transform: isHovered ? 'scale(1.15)' : 'scale(1)',
                       flexShrink: 0,
                       lineHeight: 1.6,
-                    }} title={isExpanded ? 'Expanded' : 'Expand and zoom'}>{isExpanded ? '▾' : '▸'}</span>
+                    }} title={isExpanded ? 'Expanded' : 'Expand and zoom'}>{isExpanded ? <Icon name="chevron-down" /> : <Icon name="chevron-right" />}</span>
                   </div>
                   {isExpanded && (
                     <div style={{ marginTop: 8, paddingTop: 8, borderTop: `1px solid ${UI.cardBorder}` }}>
@@ -1254,7 +1255,7 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
                         <div style={{ marginTop: 6, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                           {groupTopoStats.elev_min != null && groupTopoStats.elev_max != null && (
                             <span style={{ fontSize: 'var(--type-ui-label-size)', color: UI.faintText, display: 'flex', alignItems: 'center', gap: 3 }}>
-                              <span style={{ opacity: 0.6 }}>↑</span>
+                              <span style={{ opacity: 0.6 }}><Icon name="mountain" /></span>
                               {Math.round(groupTopoStats.elev_min)}–{Math.round(groupTopoStats.elev_max)} ft
                             </span>
                           )}
@@ -1262,7 +1263,7 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
                             ? true
                             : groupTopoStats.slope_mean != null) && (
                             <span style={{ fontSize: 'var(--type-ui-label-size)', color: UI.faintText, display: 'flex', alignItems: 'center', gap: 3 }}>
-                              <span style={{ opacity: 0.6 }}>⊿</span>
+                              <span style={{ opacity: 0.6 }}><Icon name="slope" /></span>
                               {groupTopoStats.slope_p10 != null && groupTopoStats.slope_p90 != null
                                 ? `${groupTopoStats.slope_p10.toFixed(1)}–${groupTopoStats.slope_p90.toFixed(1)}° slope`
                                 : `${groupTopoStats.slope_mean.toFixed(1)}° slope`}
@@ -1270,7 +1271,7 @@ function ListingTabContent({ listing, cat, vineyards, parcelTopoStats, onVineyar
                           )}
                           {groupTopoStats.aspect_label && groupTopoStats.aspect_label !== 'Flat' && (
                             <span style={{ fontSize: 'var(--type-ui-label-size)', color: UI.faintText, display: 'flex', alignItems: 'center', gap: 3 }}>
-                              <span style={{ opacity: 0.6 }}>◎</span>
+                              <span style={{ opacity: 0.6 }}><Icon name="compass" /></span>
                               {groupTopoStats.aspect_label}
                             </span>
                           )}
@@ -3730,7 +3731,7 @@ const WVWAMap = forwardRef(function WVWAMap({
               fontSize: 'var(--type-mono-size)', fontWeight: 700, cursor: 'pointer',
             }}
           >
-            Details ›
+            Details <Icon name="chevron-right" />
           </button>
         </div>
       )}
@@ -3773,7 +3774,7 @@ const WVWAMap = forwardRef(function WVWAMap({
                 cursor: 'pointer',
               }}
             >
-              ⌖ View all {countVineyardGroups(selectedVineyards)} vineyards
+              <Icon name="focus" /> View all {countVineyardGroups(selectedVineyards)} vineyards
             </button>
           )}
         </div>

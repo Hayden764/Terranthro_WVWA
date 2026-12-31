@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { alpha, ink, muted, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { apiJson, apiPost, apiFetch } from '@terranthro/shared/lib/api.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -162,7 +163,7 @@ export default function AdminDashboard() {
             border: `1px solid ${alpha(TOKENS.vividGreen, 0.25)}`,
           }}
         >
-          ◐ Naming Status
+          <Icon name="progress" /> Naming Status
         </Link>
         {/* OWB contract — milestones, invoices and updates shown in the OWB Portal */}
         <Link
@@ -176,7 +177,7 @@ export default function AdminDashboard() {
             border: `1px solid ${alpha(TOKENS.electricBlue, 0.25)}`,
           }}
         >
-          ▤ OWB Contract
+          <Icon name="document" /> OWB Contract
         </Link>
         {/* Editor shortcut — navigates to the full-screen parcel editor */}
         <Link
@@ -190,7 +191,7 @@ export default function AdminDashboard() {
             border: `1px solid ${alpha(TOKENS.violet, 0.25)}`,
           }}
         >
-          ✎ Parcel Editor
+          <Icon name="pencil" /> Parcel Editor
         </Link>
         {admin?.role === 'superadmin' && (
           <Link
@@ -266,7 +267,7 @@ export default function AdminDashboard() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         {r.flag === 'acreage_change' && (
                           <span style={{ fontSize: 'var(--type-ui-label-size)', fontWeight: 700, color: TOKENS.warning, background: alpha(TOKENS.warning, 0.12), border: `1px solid ${alpha(TOKENS.warning, 0.25)}`, borderRadius: 4, padding: '2px 6px' }}>
-                            ⚠ Acreage Δ{r.flag_detail?.pct_change != null ? ` ${r.flag_detail.pct_change > 0 ? '+' : ''}${r.flag_detail.pct_change}%` : ''}
+                            <Icon name="warning" /> Acreage Δ{r.flag_detail?.pct_change != null ? ` ${r.flag_detail.pct_change > 0 ? '+' : ''}${r.flag_detail.pct_change}%` : ''}
                           </span>
                         )}
                         <StatusBadge status={r.status} />
@@ -381,7 +382,7 @@ export default function AdminDashboard() {
                   </div>
                   <div style={{ fontSize: 'var(--type-body-size)', color: alpha(TOKENS.parchment, 0.7), marginTop: 4 }}>
                     {a.contact_email}
-                    {a.email_verified && ' ✓'}
+                    {a.email_verified && <> <Icon name="check" label="Email verified" /></>}
                     {a.has_password && ' · password set'}
                     {a.last_login && ` · last login ${new Date(a.last_login).toLocaleDateString()}`}
                   </div>
@@ -407,10 +408,10 @@ function Shell({ children }) {
 
 const FILTER_LABELS = {
   pending: 'pending',
-  auto_applied: '⚡ auto-applied',
+  auto_applied: <><Icon name="bolt" /> auto-applied</>,
   approved: 'approved',
   rejected: 'rejected',
-  flagged: '⚑ flagged',
+  flagged: <><Icon name="flag" /> flagged</>,
 };
 
 function StatusBadge({ status }) {

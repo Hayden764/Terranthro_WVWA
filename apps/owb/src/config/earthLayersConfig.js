@@ -35,7 +35,7 @@ export const EARTH_LAYER_TYPES = {
   soils: {
     id: 'soils',
     label: 'Soils',
-    icon: '🟫',
+    icon: 'layers',
     description: 'Soil series by origin',
     sourceLayer: 'soils',
     url: `${EARTH_TILES_BASE}/soils.pmtiles`,
@@ -49,7 +49,7 @@ export const EARTH_LAYER_TYPES = {
   geology: {
     id: 'geology',
     label: 'Bedrock',
-    icon: '🪨',
+    icon: 'rock',
     description: 'Geologic map units by rock type',
     sourceLayer: 'geology',
     url: `${EARTH_TILES_BASE}/geology.pmtiles`,

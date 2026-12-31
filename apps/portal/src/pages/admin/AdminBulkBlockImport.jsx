@@ -7,6 +7,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { alpha, border, crimson, ink, muted, parchment, success, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { apiFetch, apiJson } from '@terranthro/shared/lib/api.js';
 import BulkBlockImport from '../../components/BulkBlockImport';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 export default function AdminBulkBlockImport() {
   const { wineryId } = useParams();
@@ -134,7 +135,7 @@ export default function AdminBulkBlockImport() {
                   <button onClick={() => removeAlias(a)} disabled={busy} style={{
                     background: 'none', border: 'none', color: crimson, cursor: 'pointer',
                     fontSize: 14,
-                  }} aria-label={`Remove ${a}`}>×</button>
+                  }} aria-label={`Remove ${a}`}><Icon name="close" /></button>
                 </li>
               ))}
             </ul>

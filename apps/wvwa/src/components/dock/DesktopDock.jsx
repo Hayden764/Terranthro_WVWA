@@ -6,6 +6,7 @@ import InfoPanel from './InfoPanel';
 import WineriesPanel from './WineriesPanel';
 import { alpha, border, crimson, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { GLASS } from './glassTokens';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 /**
  * DesktopDock — Left‑edge vertical icon strip with floating panels.
@@ -56,7 +57,7 @@ const PanelShell = ({ title, onClose, children }) => (
       }}>
         {title}
       </span>
-      <button
+      <button aria-label="Close"
         onClick={onClose}
         style={{
           background: 'none',
@@ -68,7 +69,7 @@ const PanelShell = ({ title, onClose, children }) => (
           padding: '2px 4px',
         }}
       >
-        ✕
+        <Icon name="close" />
       </button>
     </div>
     {/* Body */}

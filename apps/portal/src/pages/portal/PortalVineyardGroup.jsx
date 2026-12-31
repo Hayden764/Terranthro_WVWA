@@ -20,6 +20,7 @@ import EditableBlocksTable from '../../components/EditableBlocksTable';
 import ParcelHistorySection from '../../components/ParcelHistorySection';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import { combineTopo, polygonsFromBlocks, elevationChip, slopeChip, aspectChip } from '../../lib/terrainChips.jsx';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 export default function PortalVineyardGroup() {
   const [searchParams] = useSearchParams();
@@ -298,13 +299,13 @@ export default function PortalVineyardGroup() {
               {name}
             </h1>
             <button onClick={startRename} className="tx-box tx-link" style={editNameBtnStyle} title="Rename this vineyard">
-              ✎ Edit name
+              <Icon name="pencil" /> Edit name
             </button>
           </div>
         )}
         {renameStatus === 'success' && (
           <p style={{ fontSize: 'var(--type-mono-size)', color: TOKENS.success, fontWeight: 500, margin: '4px 0 0' }}>
-            ✓ Name change submitted for review (applies to all parcels in this vineyard once approved)
+            <Icon name="check" /> Name change submitted for review (applies to all parcels in this vineyard once approved)
           </p>
         )}
         {renameStatus === 'error' && (
@@ -366,7 +367,7 @@ export default function PortalVineyardGroup() {
           {addingParcel ? (
             <span style={{ fontSize: 'var(--type-mono-size)', color: muted }}>Drawing new parcel on map…</span>
           ) : addSubmitStatus === 'success' ? (
-            <span style={{ fontSize: 'var(--type-mono-size)', color: TOKENS.success, fontWeight: 500 }}>✓ New parcel submitted for review</span>
+            <span style={{ fontSize: 'var(--type-mono-size)', color: TOKENS.success, fontWeight: 500 }}><Icon name="check" /> New parcel submitted for review</span>
           ) : (
             <button onClick={() => { setAddingParcel(true); setAddSubmitStatus(null); }} style={smallBtnStyle}>
               + Add Parcel
@@ -536,7 +537,7 @@ function ParcelCard({ parcel, highlighted, onHighlight, onEditGeometry, isEditin
           <span style={{ fontSize: 'var(--type-body-size)', color: muted, alignSelf: 'center' }}>Editing on map…</span>
         )}
         {geoSubmitStatus === 'success' && (
-          <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}>✓ Boundary submitted</span>
+          <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}><Icon name="check" /> Boundary submitted</span>
         )}
 
         {/* Split Parcel */}
@@ -548,7 +549,7 @@ function ParcelCard({ parcel, highlighted, onHighlight, onEditGeometry, isEditin
           )
         )}
         {splitSubmitStatus === 'success' && (
-          <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}>✓ Split submitted</span>
+          <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}><Icon name="check" /> Split submitted</span>
         )}
 
         {/* Remove / Unlink */}
@@ -561,7 +562,7 @@ function ParcelCard({ parcel, highlighted, onHighlight, onEditGeometry, isEditin
           </button>
         )}
         {removeSubmitStatus === 'success' && (
-          <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}>✓ Removal submitted</span>
+          <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}><Icon name="check" /> Removal submitted</span>
         )}
       </div>
 
@@ -601,7 +602,7 @@ function ParcelCard({ parcel, highlighted, onHighlight, onEditGeometry, isEditin
       {/* Split confirmation */}
       {pendingSplit && (
         <div style={{ margin: '0 16px 16px', background: TOKENS.warningDim, border: `1px solid ${TOKENS.warning}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink, marginBottom: 6 }}>✂ Confirm parcel split</p>
+          <p style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink, marginBottom: 6 }}><Icon name="scissors" /> Confirm parcel split</p>
           <p style={{ fontSize: 'var(--type-body-size)', color: muted, marginBottom: 10 }}>
             {pendingSplit.polygon_a ? 'Two sub-parcels were computed from your split line.' : 'Split line recorded — admin will apply manually.'}
           </p>
@@ -636,7 +637,7 @@ function ParcelCard({ parcel, highlighted, onHighlight, onEditGeometry, isEditin
           borderRadius: 8, padding: '14px 16px',
         }}>
           <p style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink, marginBottom: 6 }}>
-            ⚠ Review before submitting
+            <Icon name="warning" /> Review before submitting
           </p>
           <p style={{ fontSize: 'var(--type-body-size)', color: muted, marginBottom: 10 }}>
             Your boundary change will be sent to admin for approval.
@@ -657,7 +658,7 @@ function ParcelCard({ parcel, highlighted, onHighlight, onEditGeometry, isEditin
             <p style={{ fontSize: 'var(--type-body-size)', color: crimson, marginBottom: 8 }}>Submission failed — try again.</p>
           )}
           {geoSubmitStatus === 'success' && (
-            <p style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, marginBottom: 8 }}>✓ Submitted for review</p>
+            <p style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, marginBottom: 8 }}><Icon name="check" /> Submitted for review</p>
           )}
           {geoSubmitStatus !== 'success' && (
             <div style={{ display: 'flex', gap: 8 }}>
@@ -741,7 +742,7 @@ function RequestButton({ vineyard, type, label }) {
     }
   }
 
-  if (done) return <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}>✓ Submitted</span>;
+  if (done) return <span style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, fontWeight: 500 }}><Icon name="check" /> Submitted</span>;
 
   if (!open) {
     return <button onClick={() => setOpen(true)} style={smallBtnStyle}>{label}</button>;

@@ -3,6 +3,7 @@ import { REGION_AVAS } from '../config/topographyConfig';
 import { LISTING_CATEGORIES } from './WVWAMap';
 import { alpha, border, crimson, interactive, ink, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { ASSOCIATION } from '../config/regionConfig';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const API_BASE = import.meta.env.DEV
   ? ''
@@ -12,13 +13,13 @@ const API_HEADERS = import.meta.env.VITE_INTERNAL_API_KEY
   : {};
 
 const CATEGORY_ICON = {
-  winery:     '🍷',
-  tasting:    '🥂',
-  hotel:      '🏨',
-  restaurant: '🍽️',
-  other:      '📍',
-  vineyard:   '🍇',
-  ava:        '◇',
+  winery:     'wine',
+  tasting:    'wine',
+  hotel:      'bed',
+  restaurant: 'utensils',
+  other:      'pin',
+  vineyard:   'grapes',
+  ava:        'diamond',
 };
 
 // Dark-surface palette: text reads in parchment tones; focus and the
@@ -209,7 +210,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, isMobil
   const renderSection = (items, startIdx) => items.map((r, i) => {
     const idx = startIdx + i;
     const isActive = activeIdx === idx;
-    const icon = CATEGORY_ICON[r.category] ?? '📍';
+    const icon = CATEGORY_ICON[r.category] ?? 'pin';
     const label = categoryLabel(r);
 
     return (
@@ -233,15 +234,13 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, isMobil
         }}
       >
         <span style={{
-          fontSize: r.type === 'ava' ? 'calc(var(--type-display-italic-size) * 1.15)' : 'var(--type-display-italic-size)',
+          fontSize: 18,
           flexShrink: 0,
           width: 20,
           textAlign: 'center',
-          // AVA glyph is text (not emoji), so it needs an explicit color to read on dark surface
-          color: r.type === 'ava' ? crimson : TEXT_PRIMARY,
-          fontWeight: r.type === 'ava' ? 700 : 400,
+          color: r.type === 'ava' ? crimson : TEXT_MUTED,
           lineHeight: 1,
-        }}>{icon}</span>
+        }}><Icon name={icon} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{
             fontSize: 'var(--type-mono-size)',
@@ -376,7 +375,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, isMobil
               flexShrink: 0,
             }}
           >
-            ✕
+            <Icon name="close" />
           </button>
         )}
 
@@ -439,7 +438,7 @@ export default function SearchBar({ mapRef, onSelectAva, inline = false, isMobil
               flexShrink: 0,
             }}
           >
-            ✕
+            <Icon name="close" />
           </button>
         )}
       </div>

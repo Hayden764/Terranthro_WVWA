@@ -24,6 +24,7 @@ import { feature as turfFeature, lineString, polygon as turfPolygon } from '@tur
 import { alpha, border, crimson, ink, muted, parchment, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { apiFetch } from '@terranthro/shared/lib/api.js';
 import PortalVineyardMap from '../PortalVineyardMap';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // ── Color constants for pieces ──────────────────────────────────────────────
 const COLORS = {
@@ -116,7 +117,7 @@ function StepDot({ n, label, active, done }) {
         color: done || active ? parchment : muted,
         flexShrink: 0,
       }}>
-        {done ? '✓' : n}
+        {done ? <Icon name="check" /> : n}
       </div>
       <span style={{ fontSize: 'var(--type-mono-size)', color: active ? ink : muted, fontWeight: active ? 600 : 400 }}>
         {label}
@@ -305,8 +306,8 @@ export default function SplitParcelModal({ vineyard, geometryBlocks = [], onClos
                 fontWeight: 600,
                 pointerEvents: 'none',
               }}>
-                <span style={{ color: COLORS.aText }}>■ Block A {acresA != null ? `· ${acresA.toFixed(2)} ac` : ''}</span>
-                <span style={{ color: COLORS.bText }}>■ Block B {acresB != null ? `· ${acresB.toFixed(2)} ac` : ''}</span>
+                <span style={{ color: COLORS.aText }}><Icon name="square" /> Block A {acresA != null ? `· ${acresA.toFixed(2)} ac` : ''}</span>
+                <span style={{ color: COLORS.bText }}><Icon name="square" /> Block B {acresB != null ? `· ${acresB.toFixed(2)} ac` : ''}</span>
               </div>
             )}
 
@@ -361,12 +362,12 @@ export default function SplitParcelModal({ vineyard, geometryBlocks = [], onClos
 
             {!targetBlock ? (
               <div style={{ color: muted, fontSize: 'var(--type-mono-size)', paddingTop: 40, textAlign: 'center' }}>
-                <p style={{ fontSize: 28, marginBottom: 12 }}>⬚</p>
+                <p style={{ fontSize: 28, marginBottom: 12 }}><Icon name="dashed-square" /></p>
                 <p><strong style={{ color: ink }}>Step 1 of 3:</strong> Pick the block to split — click it on the map or in the list above.</p>
               </div>
             ) : step === 'draw' ? (
               <div style={{ color: muted, fontSize: 'var(--type-mono-size)', paddingTop: 40, textAlign: 'center' }}>
-                <p style={{ fontSize: 28, marginBottom: 12 }}>✂</p>
+                <p style={{ fontSize: 28, marginBottom: 12 }}><Icon name="scissors" /></p>
                 <p>
                   <strong style={{ color: ink }}>Step 2 of 3:</strong> Draw a line across the block on the map.<br />
                   Click to place points · double-click or click the start to finish.
@@ -392,7 +393,7 @@ export default function SplitParcelModal({ vineyard, geometryBlocks = [], onClos
                 <div style={{ display: 'flex', gap: 12 }}>
                   <div style={{ flex: 1 }}>
                     <label style={labelStyle}>
-                      <span style={{ color: COLORS.aText }}>■</span> Block A name
+                      <span style={{ color: COLORS.aText }}><Icon name="square" /></span> Block A name
                     </label>
                     <input
                       type="text"
@@ -404,7 +405,7 @@ export default function SplitParcelModal({ vineyard, geometryBlocks = [], onClos
                   </div>
                   <div style={{ flex: 1 }}>
                     <label style={labelStyle}>
-                      <span style={{ color: COLORS.bText }}>■</span> Block B name
+                      <span style={{ color: COLORS.bText }}><Icon name="square" /></span> Block B name
                     </label>
                     <input
                       type="text"

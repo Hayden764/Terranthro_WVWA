@@ -10,6 +10,7 @@ import { describeLegendSelection } from '../lib/legendSelection';
 import { useVintagePlayback } from './climate/VintageYearControls';
 import { VINEYARD_MEMBER_PALETTE, VINEYARD_GREY, VINEYARD_WHITE, VINEYARD_HIGHLIGHT, VINEYARD_OUTLINE_WHITE } from './WVWAMap';
 import LegendFilter from './LegendFilter';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 /**
  * On-map key: what the map is showing right now, and the switches people reach
@@ -127,7 +128,7 @@ export default function MapKey({
               title="Turn off layer"
               className="tx-link"
               style={{ ...iconButton, marginRight: 4 }}
-            >✕</button>
+            ><Icon name="close" /></button>
           </div>
         ) : (
           <Pill onClick={() => { setOpen(true); setPickerOpen(true); }} label="Add a background layer" quiet>
@@ -364,12 +365,12 @@ function VintageStepper({ year, onChange, large }) {
   return (
     <div style={{ marginTop: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <button type="button" aria-label="Previous vintage" className="tx-box tx-link" style={btn} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}>‹</button>
+        <button type="button" aria-label="Previous vintage" className="tx-box tx-link" style={btn} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}><Icon name="chevron-left" /></button>
         <div style={{ flex: 1, textAlign: 'center' }}>
           <span style={{ ...T.small, marginRight: 6 }}>Vintage</span>
           <span style={{ fontSize: 17, fontWeight: 700, color: ink, fontVariantNumeric: 'tabular-nums' }}>{year}</span>
         </div>
-        <button type="button" aria-label="Next vintage" className="tx-box tx-link" style={btn} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}>›</button>
+        <button type="button" aria-label="Next vintage" className="tx-box tx-link" style={btn} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}><Icon name="chevron-right" /></button>
         <button
           type="button"
           aria-label={playing ? 'Pause' : 'Play through every vintage'}
@@ -377,7 +378,7 @@ function VintageStepper({ year, onChange, large }) {
           className={`tx-fill${playing ? ' is-active' : ''}`}
           style={{ ...btn, fontSize: 12 }}
           onClick={togglePlay}
-        >{playing ? '❚❚' : '▶'}</button>
+        >{playing ? <Icon name="pause" /> : <Icon name="play" />}</button>
       </div>
       <input
         type="range" min={VINTAGE_FIRST_YEAR} max={VINTAGE_LAST_YEAR} value={year}
@@ -393,9 +394,9 @@ function PillYearStepper({ year, onChange }) {
   const { playing, step, togglePlay } = useVintagePlayback(year, onChange);
   return (
     <span role="group" aria-label="Vintage shown on the map" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-      <button type="button" aria-label="Previous vintage" className="tx-link" style={iconButton} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}>‹</button>
+      <button type="button" aria-label="Previous vintage" className="tx-link" style={iconButton} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}><Icon name="chevron-left" /></button>
       <span style={{ ...T.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{year}</span>
-      <button type="button" aria-label="Next vintage" className="tx-link" style={iconButton} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}>›</button>
+      <button type="button" aria-label="Next vintage" className="tx-link" style={iconButton} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}><Icon name="chevron-right" /></button>
       <button
         type="button"
         aria-label={playing ? 'Pause' : 'Play through every vintage'}
@@ -403,7 +404,7 @@ function PillYearStepper({ year, onChange }) {
         className="tx-link"
         style={{ ...iconButton, fontSize: 11, color: playing ? interactive : muted }}
         onClick={togglePlay}
-      >{playing ? '❚❚' : '▶'}</button>
+      >{playing ? <Icon name="pause" /> : <Icon name="play" />}</button>
     </span>
   );
 }

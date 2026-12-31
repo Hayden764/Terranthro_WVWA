@@ -4,6 +4,7 @@ import { GLASS } from './glassTokens';
 import { WV_SUB_AVAS } from '../../config/topographyConfig';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import { panelCard } from '@terranthro/shared/styles/patterns.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 /**
  * InfoPanel — "Info" panel content (right side).
@@ -57,28 +58,28 @@ const COLORMAP_CSS = {
 /* ─── Layer info map ──────────────────────────────────────────────────── */
 const LAYER_INFO = {
   tdmean: {
-    icon: '🌡️',
+    icon: 'thermometer',
     label: 'Mean Temperature',
     why: 'Average daily mean temperature from PRISM 30-year normals (1991–2020). This helps understand the thermal character of each growing region across different months.',
     source: 'PRISM Climate Group, Oregon State University',
     period: '30-year normals (1991–2020)',
   },
   elevation: {
-    icon: '⛰️',
+    icon: 'mountain',
     label: 'Elevation',
     why: 'Height above sea level. Higher-elevation vineyards experience cooler temperatures, more wind exposure, and often better drainage — all factors that influence grape quality.',
     source: 'USGS Digital Elevation Model',
     period: 'Static terrain data',
   },
   slope: {
-    icon: '📐',
+    icon: 'slope',
     label: 'Slope',
     why: 'Steepness of terrain in degrees. Slopes between 5–15° are generally ideal for viticulture, providing good drainage and sun exposure.',
     source: 'Derived from USGS DEM',
     period: 'Static terrain data',
   },
   aspect: {
-    icon: '🧭',
+    icon: 'compass',
     label: 'Aspect',
     why: 'The compass direction a slope faces. South- and southwest-facing slopes receive more sunlight in the Northern Hemisphere, producing warmer and more sun-exposed microclimates.',
     source: 'Derived from USGS DEM',
@@ -117,7 +118,7 @@ function AVAButton({ item, onSelectAva, onHoverAva, indent }) {
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {item.name}
       </span>
-      <span style={{ fontSize: 'var(--type-mono-size)', marginLeft: 8, opacity: 0.55, flexShrink: 0 }}>↗</span>
+      <span style={{ fontSize: 'var(--type-mono-size)', marginLeft: 8, opacity: 0.55, flexShrink: 0 }}><Icon name="external" /></span>
     </button>
   );
 
@@ -233,14 +234,14 @@ export default function InfoPanel({ selectedAva, onSelectAva, onHoverAva }) {
                 >
                   Willamette Valley
                 </button>
-                <span style={{ color: GLASS.textMuted, fontSize: 'var(--type-ui-label-size)' }}>›</span>
+                <span style={{ color: GLASS.textMuted, fontSize: 'var(--type-ui-label-size)' }}><Icon name="chevron-right" /></span>
                 <button
                   onClick={() => onSelectAva?.(parentAvaSlug)}
                   style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 'var(--type-ui-label-size)', color: TOKENS.amber, fontFamily: 'var(--font-sans)', fontWeight: 600 }}
                 >
                   {parentAva.name}
                 </button>
-                <span style={{ color: GLASS.textMuted, fontSize: 'var(--type-ui-label-size)' }}>›</span>
+                <span style={{ color: GLASS.textMuted, fontSize: 'var(--type-ui-label-size)' }}><Icon name="chevron-right" /></span>
                 <span style={{ fontSize: 'var(--type-ui-label-size)', color: GLASS.text, fontWeight: 600 }}>{ava.name}</span>
               </div>
             )}
@@ -309,7 +310,7 @@ export default function InfoPanel({ selectedAva, onSelectAva, onHoverAva }) {
                   }}
                 >
                   <span>{parentAva.name}</span>
-                  <span style={{ fontSize: 'var(--type-ui-label-size)', opacity: 0.7, marginLeft: 8 }}>Direct parent ↗</span>
+                  <span style={{ fontSize: 'var(--type-ui-label-size)', opacity: 0.7, marginLeft: 8 }}>Direct parent <Icon name="external" /></span>
                 </button>
                 {/* Willamette Valley grandparent */}
                 <button
@@ -336,7 +337,7 @@ export default function InfoPanel({ selectedAva, onSelectAva, onHoverAva }) {
                   }}
                 >
                   <span>Willamette Valley AVA</span>
-                  <span style={{ fontSize: 'var(--type-mono-size)', marginLeft: 8, opacity: 0.55 }}>↗</span>
+                  <span style={{ fontSize: 'var(--type-mono-size)', marginLeft: 8, opacity: 0.55 }}><Icon name="external" /></span>
                 </button>
               </div>
             ) : (
@@ -366,7 +367,7 @@ export default function InfoPanel({ selectedAva, onSelectAva, onHoverAva }) {
                 }}
               >
                 <span>Willamette Valley AVA</span>
-                <span style={{ fontSize: 'var(--type-mono-size)', marginLeft: 8, opacity: 0.55, flexShrink: 0 }}>↗</span>
+                <span style={{ fontSize: 'var(--type-mono-size)', marginLeft: 8, opacity: 0.55, flexShrink: 0 }}><Icon name="external" /></span>
               </button>
             )}
           </div>

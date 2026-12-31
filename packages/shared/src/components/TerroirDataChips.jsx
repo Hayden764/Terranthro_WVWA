@@ -1,4 +1,5 @@
 import { TOKENS } from '../styles/tokens';
+import Icon from './Icon.jsx';
 
 const TONE = {
   blue: {
@@ -92,7 +93,7 @@ export default function TerroirDataChips({ chips = [], variant = 'light', column
               {chip.label}
               {chip.active
                 ? <span style={{ color: 'var(--color-interactive)' }}> · On map</span>
-                : chip.onClick ? ' ›' : ''}
+                : chip.onClick ? <> <Icon name="chevron-right" /></> : ''}
             </div>
             <div style={{
               // `.chip-value`: Cormorant Garamond 18px / 500 (non-italic)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { alpha, border, crimson, ink, muted, parchment, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { apiFetch } from '@terranthro/shared/lib/api.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 export default function PortalVerify() {
   const [params] = useSearchParams();
@@ -56,19 +57,19 @@ export default function PortalVerify() {
       }}>
         {status === 'verifying' && (
           <>
-            <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 16 }}>⏳</div>
+            <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 16 }}><Icon name="hourglass" /></div>
             <p style={{ color: muted }}>Verifying your sign-in link…</p>
           </>
         )}
         {status === 'success' && (
           <>
-            <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 16 }}>✓</div>
+            <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 16 }}><Icon name="check" /></div>
             <p style={{ color: TOKENS.success, fontWeight: 600 }}>Signed in! Redirecting…</p>
           </>
         )}
         {status === 'error' && (
           <>
-            <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 16 }}>✗</div>
+            <div style={{ fontSize: 'var(--type-display-medium-size)', marginBottom: 16 }}><Icon name="close" /></div>
             <p style={{ color: crimson, marginBottom: 16 }}>{errorMsg}</p>
             <a href="/portal" style={{ color: ink, fontWeight: 500 }}>
               Back to sign in

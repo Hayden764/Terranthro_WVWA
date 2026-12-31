@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { alpha, crimson, ink, muted, TOKENS } from '@terranthro/shared/styles/tokens.js';
 import { apiJson, apiUrl } from '@terranthro/shared/lib/api.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const DEFAULT_SPEC = { population: 'headline', group_by: ['ava'], filters: {}, mode: 'summary' };
 
@@ -315,9 +316,9 @@ function MultiSelect({ label, options, value, onChange, onRemove }) {
     <span ref={ref} style={{ position: 'relative', display: 'inline-flex' }}>
       <span style={chipActive}>
         <button onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ ...linkBtn, color: ink }}>
-          {label}: <strong>{summary}</strong> ▾
+          {label}: <strong>{summary}</strong> <Icon name="chevron-down" />
         </button>
-        <button onClick={onRemove} aria-label={`Remove ${label} filter`} style={{ ...linkBtn, color: muted, marginLeft: 6 }}>×</button>
+        <button onClick={onRemove} aria-label={`Remove ${label} filter`} style={{ ...linkBtn, color: muted, marginLeft: 6 }}><Icon name="close" /></button>
       </span>
       {open && (
         <div style={popover}>
@@ -349,7 +350,7 @@ function RangeFilter({ label, value, onChange, onRemove }) {
       <span style={{ margin: '0 4px' }}>–</span>
       <input aria-label={`${label} maximum`} inputMode="decimal" placeholder="max" value={value.max ?? ''}
         onChange={(e) => onChange({ ...value, max: e.target.value })} style={input} />
-      <button onClick={onRemove} aria-label={`Remove ${label} filter`} style={{ ...linkBtn, color: muted, marginLeft: 6 }}>×</button>
+      <button onClick={onRemove} aria-label={`Remove ${label} filter`} style={{ ...linkBtn, color: muted, marginLeft: 6 }}><Icon name="close" /></button>
     </span>
   );
 }

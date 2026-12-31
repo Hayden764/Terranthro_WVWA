@@ -3,6 +3,7 @@ import { GLASS } from './glassTokens';
 import { WV_SUB_AVAS, TOPO_LAYER_TYPES } from '../../config/topographyConfig';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import { panelCard } from '@terranthro/shared/styles/patterns.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 /**
  * LayerDetailPanel — right-side context panel shown when a data layer is active.
@@ -23,28 +24,28 @@ const COLORMAP_CSS = {
 /* ─── Layer metadata ──────────────────────────────────────────────────── */
 const LAYER_INFO = {
   tdmean: {
-    icon: '🌡️',
+    icon: 'thermometer',
     label: 'Mean Temperature',
     why: 'Average daily mean temperature from PRISM 30-year normals (1991–2020). This helps understand the thermal character of each growing region across different months.',
     source: 'PRISM Climate Group, Oregon State University',
     period: '30-year normals (1991–2020)',
   },
   elevation: {
-    icon: '⛰️',
+    icon: 'mountain',
     label: 'Elevation',
     why: 'Height above sea level. Higher-elevation vineyards experience cooler temperatures, more wind exposure, and often better drainage — all factors that influence grape quality.',
     source: 'USGS Digital Elevation Model',
     period: 'Static terrain data',
   },
   slope: {
-    icon: '📐',
+    icon: 'slope',
     label: 'Slope',
     why: 'Steepness of terrain in degrees. Slopes between 5–15° are generally ideal for viticulture, providing good drainage and sun exposure.',
     source: 'Derived from USGS DEM',
     period: 'Static terrain data',
   },
   aspect: {
-    icon: '🧭',
+    icon: 'compass',
     label: 'Aspect',
     why: 'The compass direction a slope faces. South- and southwest-facing slopes receive more sunlight in the Northern Hemisphere, producing warmer and more sun-exposed microclimates.',
     source: 'Derived from USGS DEM',
@@ -126,7 +127,7 @@ export default function LayerDetailPanel({ activeLayer, topoStats, selectedAva, 
         flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 'var(--type-display-italic-size)' }}>{layerInfo.icon}</span>
+          <span style={{ fontSize: 'var(--type-display-italic-size)' }}><Icon name={layerInfo.icon} /></span>
           <div>
             <div style={{
               ...TYPE.uiLabel,
@@ -161,7 +162,7 @@ export default function LayerDetailPanel({ activeLayer, topoStats, selectedAva, 
             flexShrink: 0,
           }}
         >
-          ✕
+          <Icon name="close" />
         </button>
       </div>
 
@@ -250,7 +251,7 @@ export default function LayerDetailPanel({ activeLayer, topoStats, selectedAva, 
         {/* Hint when no AVA is selected and topo is active */}
         {!topoStats && activeLayer && TOPO_LAYER_TYPES[activeLayer] && !selectedAva && (
           <div style={{ ...CARD, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 'var(--type-display-italic-size)', flexShrink: 0 }}>💡</span>
+            <span style={{ fontSize: 'var(--type-display-italic-size)', flexShrink: 0 }}><Icon name="bulb" /></span>
             <span style={{ fontSize: 'var(--type-ui-label-size)', color: GLASS.textDim, lineHeight: 1.5 }}>
               Select an AVA to see terrain statistics for that region.
             </span>

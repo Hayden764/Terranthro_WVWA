@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { alpha, border, interactive, ink, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { TERMS_BY_ID } from '../config/wineTerms';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 /**
  * Glossary pieces behind the "What's this?" links on vineyard cards, AVA
@@ -37,7 +38,7 @@ export function TermItem({ term, open, onToggle, variant = 'light' }) {
           <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: c.text }}>{term.term}</div>
           <div style={{ fontSize: 'var(--type-ui-label-size)', color: c.sub, marginTop: 2, lineHeight: 1.45 }}>{term.short}</div>
         </div>
-        <span style={{ fontSize: 'var(--type-ui-label-size)', color: c.sub, flexShrink: 0, lineHeight: 1.6 }}>{open ? '▾' : '▸'}</span>
+        <span style={{ fontSize: 'var(--type-ui-label-size)', color: c.sub, flexShrink: 0, lineHeight: 1.6 }}>{open ? <Icon name="chevron-down" /> : <Icon name="chevron-right" />}</span>
       </button>
       {open && (
         <p style={{ margin: 0, padding: '0 10px 10px', fontSize: 'var(--type-body-size)', color: c.text, lineHeight: 1.6 }}>

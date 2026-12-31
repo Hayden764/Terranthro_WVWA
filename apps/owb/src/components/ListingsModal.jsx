@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { LISTING_CATEGORIES } from './WVWAMap';
 import { alpha, border, crimson, ink, mix, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { GLASS_CARD } from '@terranthro/shared/styles/patterns.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // Category order for display
 const CATEGORY_ORDER = ['winery', 'tasting', 'restaurant', 'hotel', 'other'];
@@ -140,7 +141,7 @@ export default function ListingsModal({ isOpen, onClose, onSelectListing, listin
                 {listings.length} places · click any listing to locate on map
               </p>
             </div>
-            <button
+            <button aria-label="Close"
               onClick={onClose}
               style={{
                 background: UI.chipBg,
@@ -156,7 +157,7 @@ export default function ListingsModal({ isOpen, onClose, onSelectListing, listin
               onMouseEnter={e => e.currentTarget.style.background = UI.closeHoverBg}
               onMouseLeave={e => e.currentTarget.style.background = UI.chipBg}
             >
-              ✕
+              <Icon name="close" />
             </button>
           </div>
 
@@ -170,7 +171,7 @@ export default function ListingsModal({ isOpen, onClose, onSelectListing, listin
               fontSize: 'var(--type-body-size)',
               color: UI.textMuted,
               pointerEvents: 'none',
-            }}>🔍</span>
+            }}><Icon name="search" /></span>
             <input
               ref={searchRef}
               type="text"
@@ -194,7 +195,7 @@ export default function ListingsModal({ isOpen, onClose, onSelectListing, listin
               onBlur={e => e.target.style.borderColor = UI.panelBorderLight}
             />
             {query && (
-              <button
+              <button aria-label="Clear search"
                 onClick={() => setQuery('')}
                 style={{
                   position: 'absolute',
@@ -208,7 +209,7 @@ export default function ListingsModal({ isOpen, onClose, onSelectListing, listin
                   fontSize: 'var(--type-body-size)',
                   padding: 2,
                 }}
-              >✕</button>
+              ><Icon name="close" /></button>
             )}
           </div>
 
@@ -406,7 +407,7 @@ function ListingRow({ listing, cat, query, onClick }) {
         flexShrink: 0,
         alignSelf: 'center',
       }}>
-        ↗
+        <Icon name="external" />
       </div>
     </div>
   );

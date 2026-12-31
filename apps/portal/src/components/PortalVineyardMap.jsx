@@ -37,6 +37,7 @@ import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { MAP_STYLE } from '../config/baseMapStyle';
 import { alpha, border, crimson, ink, MAP_GLASS, mix, muted, parchment, TOKENS } from '@terranthro/shared/styles/tokens.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // MapLibre's color parser does not understand CSS variables (var(--…)) or
 // color-mix(), so we use literal hex/rgba values for everything actually
@@ -889,12 +890,12 @@ export default function PortalVineyardMap({
         }}>
           {onStartEditBoundary && (
             <button onClick={onStartEditBoundary} className="tx-box tx-link" style={toolbarBtnStyle} title="Correct the vineyard boundary">
-              ✎ Boundary
+              <Icon name="pencil" /> Boundary
             </button>
           )}
           {onStartSplit && (
             <button onClick={onStartSplit} className="tx-box tx-link" style={toolbarBtnStyle} title="Split this parcel with a line">
-              ✂ Split
+              <Icon name="scissors" /> Split
             </button>
           )}
           {onStartAdd && (

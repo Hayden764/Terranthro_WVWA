@@ -9,6 +9,7 @@ import { combineTopo, polygonsFromBlocks, elevationChip, slopeChip, aspectChip, 
 import PortalVineyardMap from '../../components/PortalVineyardMap';
 import SplitVineyardModal from '../../components/admin/SplitVineyardModal';
 import SplitParcelModal from '../../components/admin/SplitParcelModal';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // Vineyards describe elevation as a range, never an average: "334–378 ft".
 function fmtElevRange(min, max) {
@@ -141,7 +142,7 @@ export default function AdminVineyardBlockDetail() {
                 gap: 6,
               }}
             >
-              ✂ Split Block Geometry
+              <Icon name="scissors" /> Split Block Geometry
             </button>
           </div>
         </div>
@@ -169,7 +170,7 @@ export default function AdminVineyardBlockDetail() {
                 to={`/admin/wineries/${parcel.winery_id}/bulk-blocks`}
                 style={{ ...crumbStyle, color: TOKENS.electricBlue }}
               >
-                ⇪ Bulk Import CSV
+                <Icon name="upload" /> Bulk Import CSV
               </Link>
             </>
           )}
@@ -213,7 +214,7 @@ export default function AdminVineyardBlockDetail() {
                 cursor: 'pointer',
               }}
             >
-              ⎇ Split Vineyard
+              <Icon name="split" /> Split Vineyard
             </button>
           </div>
         )}
@@ -270,7 +271,7 @@ export default function AdminVineyardBlockDetail() {
         }>
           {applyStatus === 'success' && !editingBlocks && (
             <p style={{ color: TOKENS.success, fontSize: 'var(--type-body-size)', marginBottom: 12 }}>
-              ✓ Changes applied
+              <Icon name="check" /> Changes applied
             </p>
           )}
 
@@ -291,7 +292,7 @@ export default function AdminVineyardBlockDetail() {
                     onClick={() => { setEditingBlocks(true); setApplyStatus(null); }}
                     style={editBtnStyle}
                   >
-                    ✎ Edit Blocks
+                    <Icon name="pencil" /> Edit Blocks
                   </button>
                 </div>
               )}

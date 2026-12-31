@@ -23,6 +23,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import Papa from 'papaparse';
 import { apiFetch, apiJson } from '@terranthro/shared/lib/api.js';
 import { alpha, border, crimson, ink, muted, parchment, success, warning, TOKENS } from '@terranthro/shared/styles/tokens.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 const CANONICAL_FIELDS = [
   { key: 'block_name',    label: 'Block Name',          required: true,  hint: 'Matching key — must match an existing block to update' },
@@ -284,7 +285,7 @@ export default function BulkBlockImport({ wineryId, wineryTitle, parcelLabels = 
           Bulk Import Blocks {wineryTitle ? `· ${wineryTitle}` : ''}
         </h2>
         {onClose && (
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: muted, fontSize: 20 }}>×</button>
+          <button aria-label="Close" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: muted, fontSize: 20 }}><Icon name="close" /></button>
         )}
       </div>
 
@@ -387,7 +388,7 @@ function Step1({ onFile, parcelLabels }) {
         </label>
         <p style={{ marginTop: 12 }}>
           <a href="/blocks_template.csv" download style={{ color: TOKENS.electricBlue, fontSize: 'var(--type-mono-size)' }}>
-            Download CSV template ↓
+            <Icon name="download" /> Download CSV template
           </a>
         </p>
       </div>
@@ -457,7 +458,7 @@ function Step2({
               Map CSV parcel values → winery parcels <span style={{ fontWeight: 400, color: muted }}>(only used for new blocks)</span>
             </h4>
             <span style={{ fontSize: 'var(--type-ui-label-size)', color: unmappedCount > 0 ? warning : muted }}>
-              {unmappedCount > 0 ? `${unmappedCount} unmapped` : 'All mapped ✓'}
+              {unmappedCount > 0 ? `${unmappedCount} unmapped` : <>All mapped <Icon name="check" /></>}
             </span>
           </div>
           <p style={{ margin: '0 0 8px', fontSize: 'var(--type-ui-label-size)', color: muted }}>
@@ -544,7 +545,7 @@ function Step3({
       </div>
 
       {flagged_parcels.length > 0 && (
-        <Section title={`⚠ Flagged: acreage change ≥ 5%`} tone="warning">
+        <Section title={<><Icon name="warning" /> Flagged: acreage change ≥ 5%</>} tone="warning">
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 'var(--type-mono-size)' }}>
             {flagged_parcels.map(f => (
               <li key={f.parcel_id}>
@@ -645,7 +646,7 @@ function Step3({
           {onRecheck && (
             <div style={{ marginTop: 8 }}>
               <button onClick={onRecheck} disabled={busy} style={btnGhost}>
-                {busy ? 'Re-checking…' : '↻ Re-check with selections'}
+                {busy ? 'Re-checking…' : <><Icon name="rotate" /> Re-check with selections</>}
               </button>
             </div>
           )}

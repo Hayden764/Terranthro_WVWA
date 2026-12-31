@@ -5,6 +5,7 @@ import { LIGHT_INPUT_STYLE, btn } from '@terranthro/shared/styles/patterns.js';
 import { apiJson, apiPost } from '@terranthro/shared/lib/api.js';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import { combineTopo, slopeChip } from '../../lib/terrainChips.jsx';
+import Icon from '@terranthro/shared/components/Icon.jsx';
 
 // Vineyards describe elevation as a range, never an average: "334–378 ft".
 function fmtElevRange(min, max) {
@@ -141,7 +142,7 @@ export default function PortalClaim() {
 
                     {submitted === r.id ? (
                       <p style={{ fontSize: 'var(--type-body-size)', color: TOKENS.success, marginTop: 8, fontWeight: 500 }}>
-                        ✓ Claim request submitted
+                        <Icon name="check" /> Claim request submitted
                       </p>
                     ) : claiming === r.id ? (
                       <div style={{ marginTop: 8 }}>
@@ -188,7 +189,7 @@ export default function PortalClaim() {
 
           {newSubmitted ? (
             <p style={{ color: TOKENS.success, fontSize: 'var(--type-mono-size)', fontWeight: 500 }}>
-              ✓ New vineyard request submitted. We'll review it shortly.
+              <Icon name="check" /> New vineyard request submitted. We'll review it shortly.
             </p>
           ) : !showNew ? (
             <button onClick={() => setShowNew(true)} style={smallBtn}>

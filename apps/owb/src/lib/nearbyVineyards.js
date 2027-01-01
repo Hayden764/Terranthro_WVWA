@@ -5,9 +5,6 @@ import { getVineyardFeatureBounds } from './vineyardBounds';
  * the map has already loaded — the user's position is never sent anywhere.
  */
 
-/** ~10 miles: what counts as "near you". */
-export const NEARBY_M = 16000;
-
 const M_PER_DEG_LAT = 111320;
 const M_PER_MILE = 1609.344;
 const FT_PER_M = 3.28084;

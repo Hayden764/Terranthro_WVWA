@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 import Icon from '@terranthro/shared/components/Icon.jsx';
 import { border, interactive, ink, muted, MAP_GLASS } from '@terranthro/shared/styles/tokens.js';
-import { NEARBY_M, accuracyCircle, formatDistance, nearestVineyards } from '../lib/nearbyVineyards';
+import { accuracyCircle, formatDistance, nearestVineyards } from '../lib/nearbyVineyards';
 import './UserLocation.css';
 
 const SOURCE = 'user-location-accuracy';
+const NEARBY_M = 16000;          // ~10 miles: beyond this, show only the closest
 const ROUGH_ACCURACY_M = 800;    // worse than ~½ mile: say distances are rough
 
 /** The blue dot and the circle showing how precise the position is. */

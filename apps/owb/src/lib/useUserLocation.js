@@ -6,19 +6,9 @@ const MESSAGES = {
   unsupported: 'This browser can’t share your location.',
 };
 
-// "Turn off location" is remembered on this device, so entering the atlas
-// doesn't switch it back on. Tapping the location button clears it.
-const OFF_KEY = 'owb:locationOff';
-export function readLocationOff() {
-  try { return window.localStorage.getItem(OFF_KEY) === '1'; } catch { return false; }
-}
-export function writeLocationOff(off) {
-  try { if (off) window.localStorage.setItem(OFF_KEY, '1'); else window.localStorage.removeItem(OFF_KEY); } catch { /* storage blocked */ }
-}
-
 /**
- * The user's live position, only while switched on: start() asks the browser
- * (which asks the user, the first time) and stop() ends tracking.
+ * The user's live position, only while switched on. Nothing is requested until
+ * start() runs from a tap, and stop() ends tracking.
  * status: 'off' | 'locating' | 'on' | 'error'
  */
 export function useUserLocation() {

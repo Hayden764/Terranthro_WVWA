@@ -11,8 +11,7 @@ import TopographyLayer from './TopographyLayer';
 import EarthLayer from './EarthLayer';
 import MapControls from './MapControls';
 import { UserLocationPin, NearbyVineyards } from './UserLocation';
-import { readLocationOff, useUserLocation, writeLocationOff } from '../lib/useUserLocation';
-import { NEARBY_M, nearestVineyards } from '../lib/nearbyVineyards';
+import { useUserLocation } from '../lib/useUserLocation';
 import CameraDebug from './CameraDebug';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import TerroirFactRows from './TerroirFactRows';
@@ -1864,17 +1863,9 @@ const WVWAMap = forwardRef(function WVWAMap({
   const panelHoveredAvaRef    = useRef(null);
   const basemapLabelLayerIdsRef = useRef([]);
 
-  // True once the opening camera flight is over, so nothing else moves the
-  // camera during it.
-  const [entranceDone, setEntranceDone] = useState(false);
-  const introFlyingRef = useRef(false);
-  const autoLocateRef = useRef(null);   // starts location on entry; set below
-
   // Expose imperative methods for the SearchBar (and any external consumer)
   useImperativeHandle(externalRef, () => ({
     startEntranceAnimation() {
-      introFlyingRef.current = true;
-      autoLocateRef.current?.();   // inside the tap, where browsers expect a location request
       // Stop globe rotation
       if (rotationAnimRef.current) {
         cancelAnimationFrame(rotationAnimRef.current);
@@ -1899,7 +1890,7 @@ const WVWAMap = forwardRef(function WVWAMap({
 
       // ── Two-leg cinematic entrance: globe → Oregon → Willamette Valley ──
       flyToIntro(map, {
-        onComplete: () => { introFlyingRef.current = false; setEntranceDone(true); setIntroComplete(true); setMarkersVisible(true); },
+        onComplete: () => { setIntroComplete(true); setMarkersVisible(true); },
       });
     },
     /**
@@ -1909,8 +1900,6 @@ const WVWAMap = forwardRef(function WVWAMap({
      * the user has already seen the intro this tab session.
      */
     skipEntranceAnimation() {
-      autoLocateRef.current?.();
-      if (!introFlyingRef.current) setEntranceDone(true);
       if (rotationAnimRef.current) {
         cancelAnimationFrame(rotationAnimRef.current);
         rotationAnimRef.current = null;
@@ -2133,31 +2122,7 @@ const WVWAMap = forwardRef(function WVWAMap({
     }, offset);
   }, []);
 
-  // Location starts when someone enters the atlas, unless they turned it off
-  // last time or have blocked it. 'waiting' until the first position decides
-  // whether to take them there.
-  const autoRef = useRef('idle');   // 'idle' | 'waiting' | 'done'
-  autoLocateRef.current = () => {
-    if (autoRef.current !== 'idle') return;
-    autoRef.current = 'done';
-    if (readLocationOff()) return;
-    autoRef.current = 'waiting';
-    location.start();
-  };
-  useEffect(() => {
-    if (autoRef.current !== 'waiting' || !userPosition || !entranceDone || !mapLoaded) return;
-    autoRef.current = 'done';
-    // Anyone not near a vineyard keeps the statewide view; their pin is still on
-    const [closest] = nearestVineyards(ALL_VINEYARDS, userPosition, 1);
-    if (!closest || closest.distance > NEARBY_M) return;
-    followRef.current = true;
-    setNearbyOpen(true);
-    centerOnUser(userPosition, true);
-  }, [userPosition, entranceDone, mapLoaded, centerOnUser]);
-
   const handleLocate = useCallback(() => {
-    autoRef.current = 'done';
-    writeLocationOff(false);
     setNearbyOpen(true);
     setPreviewVineyard(null);   // shares the same spot on screen
     followRef.current = true;
@@ -2178,20 +2143,12 @@ const WVWAMap = forwardRef(function WVWAMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return undefined;
-    const release = (e) => {
-      if (!e.originalEvent) return;
-      followRef.current = false;
-      if (autoRef.current === 'waiting') autoRef.current = 'done';   // already exploring: don't pull them away
-    };
+    const release = (e) => { if (e.originalEvent) followRef.current = false; };
     const events = ['dragstart', 'zoomstart', 'pitchstart'];
     events.forEach((ev) => map.on(ev, release));
     return () => events.forEach((ev) => map.off(ev, release));
   }, [mapLoaded]);
-  useEffect(() => {
-    if (!selectedListing && !selectedAva) return;
-    followRef.current = false;
-    if (autoRef.current === 'waiting') autoRef.current = 'done';
-  }, [selectedListing, selectedAva]);
+  useEffect(() => { if (selectedListing || selectedAva) followRef.current = false; }, [selectedListing, selectedAva]);
 
   const openNearbyVineyard = useCallback(({ name, feature }) => {
     followRef.current = false;
@@ -4213,7 +4170,7 @@ const WVWAMap = forwardRef(function WVWAMap({
           vineyards={ALL_VINEYARDS}
           onOpen={openNearbyVineyard}
           onClose={() => setNearbyOpen(false)}
-          onStop={() => { location.stop(); writeLocationOff(true); setNearbyOpen(false); }}
+          onStop={() => { location.stop(); setNearbyOpen(false); }}
           onRetry={location.start}
         />
       )}

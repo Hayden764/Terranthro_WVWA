@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { alpha, MAP_GLASS, TOKENS } from '@terranthro/shared/styles/tokens.js';
+import Icon from '@terranthro/shared/components/Icon.jsx';
+import { alpha, interactive, MAP_GLASS, TOKENS } from '@terranthro/shared/styles/tokens.js';
 
 // UI constants for map control styling — all surfaces consume the shared
 // MAP_GLASS token family so every floating map element stays consistent.
@@ -22,14 +23,14 @@ const BTN_BASE = {
 };
 
 /**
- * Floating map controls: a compass dial and a reset-view button, bottom-left.
+ * Floating map controls: my location, a compass dial and reset view, bottom-left.
  *
  * Zoom and pitch buttons used to live here too, in a tall rail down the middle
  * of the left edge. Both are gestures every map user already has — scroll or
  * pinch to zoom, two-finger drag to pitch — so on a phone the rail was chrome
  * over the map for no gain. The 3D terrain toggle went with them.
  */
-export default function MapControls({ map, mapLoaded, selectedAva, onSelectAva, onResetView }) {
+export default function MapControls({ map, mapLoaded, selectedAva, onSelectAva, onResetView, locationStatus = 'off', onLocate }) {
   const [bearing, setBearing] = useState(0);
 
   const handleResetView = useCallback(() => { onResetView?.(); }, [onResetView]);
@@ -53,6 +54,17 @@ export default function MapControls({ map, mapLoaded, selectedAva, onSelectAva, 
       position: 'absolute', left: 16, bottom: 'calc(var(--map-inset-bottom, 0px) + 16px)', zIndex: 30,
       display: 'flex', flexDirection: 'column', gap: 8,
     }}>
+      {/* On top, so the compass and reset keep lining up with the name card */}
+      <ControlBtn
+        style={{ ...BTN_BASE, fontSize: 17, ...(locationStatus === 'on' ? { color: interactive, border: `1px solid ${interactive}` } : null) }}
+        className={locationStatus === 'locating' ? 'locating' : ''}
+        onClick={onLocate}
+        title={locationStatus === 'on' ? 'Show vineyards near me' : 'Find my location'}
+        pressed={locationStatus === 'on'}
+      >
+        <Icon name="location" />
+      </ControlBtn>
+
       {/* Compass dial — drag to rotate, click to reset north */}
       <CompassDial map={map} bearing={bearing} onResetNorth={handleResetNorth} />
 
@@ -140,13 +152,14 @@ function CompassDial({ map, bearing, onResetNorth }) {
 }
 
 // Hover/focus highlight (blue border + icon) comes from the shared .tx-box/.tx-link classes
-function ControlBtn({ style, onClick, title, children }) {
+function ControlBtn({ style, onClick, title, children, className = '', pressed }) {
   return (
     <button
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="tx-box tx-link map-glass"
+      aria-pressed={pressed}
+      className={`tx-box tx-link map-glass ${className}`}
       style={style}
     >
       {children}

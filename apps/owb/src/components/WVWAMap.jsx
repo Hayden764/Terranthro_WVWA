@@ -10,6 +10,8 @@ import ClimateMapLayer from './ClimateMapLayer';
 import TopographyLayer from './TopographyLayer';
 import EarthLayer from './EarthLayer';
 import MapControls from './MapControls';
+import { UserLocationPin, NearbyVineyards } from './UserLocation';
+import { useUserLocation } from '../lib/useUserLocation';
 import CameraDebug from './CameraDebug';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import TerroirFactRows from './TerroirFactRows';
@@ -24,7 +26,7 @@ import { CLIMATE_MAP_LAYERS, VINTAGE_LAST_YEAR, climateLegend, isClimateMapLayer
 import { VINEYARD_THEMES, overlayContrastColor } from '../config/vineyardThemes';
 import { placeBelowVineyards } from '../lib/mapLayerOrder';
 import { ASSOCIATION, REGION_BOUNDARY_FILE } from '../config/regionConfig';
-import { FLY_PRESETS, flyToAva, flyToCoords, flyToVineyardBounds, flyToWillamette, flyToIntro, regionCamera, WV_BOUNDS } from '../config/flyTo';
+import { FLY_PRESETS, flyToAva, flyToCoords, flyToVineyardBounds, flyToWillamette, flyToIntro, regionCamera, WV_BOUNDS, moveAndSettle } from '../config/flyTo';
 import { alpha, border, crimson, ink, MAP_GLASS, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
 import { buildOutsideMask, getVineyardFeatureBounds } from '../lib/vineyardBounds';
 import {
@@ -81,6 +83,7 @@ const MAP_STYLE = MAPTILER_KEY
 // Populated from /api/vineyards/parcels during map load.
 let VINEYARD_BY_ORG = {};
 let LINKED_VINEYARD_BY_ORG = {};
+let ALL_VINEYARDS = [];             // every vineyard feature, for "Near you"
 let VINEYARD_FEATURES_BY_NAME = {}; // keyed by normalized vineyard_name → [feature, ...]
 let VINEYARD_ALL_BY_NAME = {};      // keyed by normalized vineyard_name → [feature, ...] (all datasets)
 
@@ -2093,6 +2096,75 @@ const WVWAMap = forwardRef(function WVWAMap({
     setPreviewVineyard(null);
   }, [previewVineyard]);
 
+  // ── My location ──────────────────────────────────────────────────────────
+  // The map follows the user (useful from a moving car) until they move it
+  // themselves or open something; the location button picks it up again.
+  const location = useUserLocation();
+  const [nearbyOpen, setNearbyOpen] = useState(false);
+  const followRef = useRef(false);
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
+  const userPosition = location.position;
+
+  const centerOnUser = useCallback((pos, zoomIn) => {
+    const map = mapRef.current;
+    if (!map || !pos) return;
+    const center = [pos.lng, pos.lat];
+    // On a phone the "Near you" card covers the lower part of the map, so aim
+    // for the middle of what's left above it
+    const offset = [0, isMobileRef.current ? -110 : 0];
+    // A rough fix (no GPS) gets a wider view than a street-level one
+    const zoom = pos.accuracy > 800 ? 11 : Math.max(map.getZoom(), 14);
+    moveAndSettle(map, center, (again) => {
+      const opts = { center, offset, essential: true, freezeElevation: true };
+      if (zoomIn && !again) map.flyTo({ ...opts, zoom, duration: 2500 });
+      else map.easeTo({ ...opts, ...(zoomIn ? { zoom } : null), duration: again ? 500 : 800 });
+    }, offset);
+  }, []);
+
+  const handleLocate = useCallback(() => {
+    setNearbyOpen(true);
+    setPreviewVineyard(null);   // shares the same spot on screen
+    followRef.current = true;
+    if (location.status === 'on') centerOnUser(location.position, true);
+    else if (location.status !== 'locating') location.start();
+  }, [location.status, location.position, location.start, centerOnUser]);
+
+  const hadPositionRef = useRef(false);
+  useEffect(() => {
+    const first = !hadPositionRef.current;
+    hadPositionRef.current = !!userPosition;
+    if (!userPosition || !followRef.current) return;
+    // Let the first zoom-in land before following small moves
+    if (!first && mapRef.current?.isMoving()) return;
+    centerOnUser(userPosition, first);
+  }, [userPosition, centerOnUser]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return undefined;
+    const release = (e) => { if (e.originalEvent) followRef.current = false; };
+    const events = ['dragstart', 'zoomstart', 'pitchstart'];
+    events.forEach((ev) => map.on(ev, release));
+    return () => events.forEach((ev) => map.off(ev, release));
+  }, [mapLoaded]);
+  useEffect(() => { if (selectedListing || selectedAva) followRef.current = false; }, [selectedListing, selectedAva]);
+
+  const openNearbyVineyard = useCallback(({ name, feature }) => {
+    followRef.current = false;
+    const group = name ? VINEYARD_ALL_BY_NAME[normalizeVineyardName(name)] : null;
+    if (name) {
+      const props = feature.properties || {};
+      const listing = props.winery_id != null
+        ? listingsRef.current.find((l) => l.id === Number(props.winery_id))
+        : null;
+      setSelectedListingRef.current?.(listing || vineyardOnlyListing(name, props));
+      onVineyardFocusRef.current?.(name);
+    }
+    // Unnamed vineyards have no page; just frame them on the map
+    focusAllVineyardsRef.current?.(group?.length ? group : [feature]);
+  }, []);
+
   // ── 360° orbit ───────────────────────────────────────────────────────
   // Frames the vineyards at a steep pitch, then turns the camera once around
   // them over ORBIT_MS. Any pointer, wheel or touch on the map stops it, as does
@@ -2160,14 +2232,17 @@ const WVWAMap = forwardRef(function WVWAMap({
     const bounds = getVineyardFeatureBounds(features);
     if (!bounds) return;
 
-    map.fitBounds(bounds, {
+    const [[w, so], [e, n]] = bounds;
+    moveAndSettle(map, [(w + e) / 2, (so + n) / 2], (again) => map.fitBounds(bounds, {
       padding: { top: 80, bottom: 80, left: 60, right: 60 },
       maxZoom: features.length === 1 ? 16.2 : 14.8,
       pitch: 40,
       curve: 1.4,
       speed: 0.55,
       essential: true,
-    });
+      freezeElevation: true,
+      ...(again ? { duration: 600 } : null),
+    }));
   }, []);
   useEffect(() => { focusAllVineyardsRef.current = focusAllVineyards; }, [focusAllVineyards]);
 
@@ -2858,6 +2933,7 @@ const WVWAMap = forwardRef(function WVWAMap({
         const vineyardFeatures = (parcelLookupGeoJSON.features || [])
           .filter((f) => f?.properties?.is_member === true);
 
+        ALL_VINEYARDS = parcelLookupGeoJSON.features || [];
         VINEYARD_BY_ORG = {};
         VINEYARD_ALL_BY_NAME = {};
         for (const feature of parcelLookupGeoJSON.features || []) {
@@ -3855,6 +3931,7 @@ const WVWAMap = forwardRef(function WVWAMap({
   }, []);
 
   const handleResetView = useCallback(() => {
+    followRef.current = false;
     const map = mapRef.current;
     if (!map) return;
     const vineyardFeatures = selectedListing ? (VINEYARD_BY_ORG[selectedListing.id] ?? []) : [];
@@ -4080,6 +4157,21 @@ const WVWAMap = forwardRef(function WVWAMap({
           selectedAva={selectedAva}
           onSelectAva={onSelectAva}
           onResetView={handleResetView}
+          locationStatus={location.status}
+          onLocate={handleLocate}
+        />
+      )}
+      {introComplete && mapLoaded && <UserLocationPin map={mapRef.current} position={userPosition} />}
+      {introComplete && nearbyOpen && !previewVineyard && (
+        <NearbyVineyards
+          status={location.status}
+          position={userPosition}
+          error={location.error}
+          vineyards={ALL_VINEYARDS}
+          onOpen={openNearbyVineyard}
+          onClose={() => setNearbyOpen(false)}
+          onStop={() => { location.stop(); setNearbyOpen(false); }}
+          onRetry={location.start}
         />
       )}
 

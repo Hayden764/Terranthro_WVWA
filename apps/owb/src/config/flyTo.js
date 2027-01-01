@@ -125,6 +125,41 @@ export function regionCamera(map) {
   return { ...cam, center: Array.isArray(c) ? c : [c.lng, c.lat], zoom: fit.zoom };
 }
 
+/**
+ * Run a camera move that should end with `center` in the middle of the visible
+ * map (plus `offset` px), and repeat it once if it doesn't.
+ *
+ * A move is aimed before the destination's 3D terrain has loaded, so in the
+ * hills it can land hundreds of pixels off. Once the map settles the height is
+ * known and a second, short move lands right. Any other move in between — the
+ * user's or ours — cancels that.
+ *
+ * `move(again)` must pass `freezeElevation: true`: without it MapLibre 5.21
+ * never releases the old ground height after an animation, and every later
+ * move is off by the same amount.
+ *
+ * @param {maplibregl.Map} map
+ * @param {[number, number]} center
+ * @param {(again: boolean) => void} move
+ * @param {[number, number]} [offset]
+ */
+export function moveAndSettle(map, center, move, offset = [0, 0]) {
+  move(false);
+  let cancelled = false;
+  const cancel = () => { cancelled = true; };
+  map.once('movestart', cancel);
+  map.once('idle', () => {
+    map.off('movestart', cancel);
+    if (cancelled) return;
+    const pad = map.getPadding();
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const at = map.project(center);
+    const dx = at.x - ((w + pad.left - pad.right) / 2 + offset[0]);
+    const dy = at.y - ((h + pad.top - pad.bottom) / 2 + offset[1]);
+    if (Math.hypot(dx, dy) > 24) move(true);
+  });
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Navigation functions
 // ─────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,8 @@
 /* Mobile glass theme: frosted white panels over the map, dark text.
    Redefining the base tokens under .owb-glass turns the explorer's solid
    parchment cards into translucent ones without touching each style. Applied
-   to the map page root on phones only; desktop keeps the solid panels. */
+   to the map page root on phones, and to the Layers button, legend bar and
+   panel (MapKey) on desktop, where the other panels stay solid. */
 .owb-glass {
   --color-ink:            #080A0F;
   --color-parchment:      rgba(255, 255, 255, 0.42);  /* card fill on glass */

@@ -54,7 +54,7 @@ export function TermItem({ term, open, onToggle, variant = 'light' }) {
  * the listed glossary terms under the label; with one term it opens straight
  * to that term's explanation.
  */
-export default function TermHelp({ label, ids, variant = 'light', style }) {
+export default function TermHelp({ label, labelStyle, ids, variant = 'light', style }) {
   const c = palette(variant);
   const terms = ids.map(id => TERMS_BY_ID[id]).filter(Boolean);
   const [shown, setShown] = useState(false);
@@ -63,7 +63,7 @@ export default function TermHelp({ label, ids, variant = 'light', style }) {
   return (
     <div style={style}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        {label ? <div style={{ ...TYPE.uiLabel, color: c.sub }}>{label}</div> : <span />}
+        {label ? <div style={labelStyle ?? { ...TYPE.uiLabel, color: c.sub }}>{label}</div> : <span />}
         <button
           type="button"
           aria-expanded={shown}

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { VINTAGE_FIRST_YEAR, VINTAGE_LAST_YEAR } from '../../config/climateMapConfig';
 
 /**
- * Year stepping + playback for the vintage map layers, shared by the
- * sidebar picker and the on-map key (components/MapKey.jsx).
+ * Year stepping + playback for the vintage map layers, used by
+ * the legend bar and the Layers panel (components/MapKey.jsx).
  */
 export function useVintagePlayback(year, onChange) {
   const [playing, setPlaying] = useState(false);

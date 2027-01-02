@@ -1,29 +1,25 @@
-import { Fragment, useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
 import { alpha, border, crimson, interactive, interactiveSoft, ink, muted, parchment, TOKENS, TYPE } from '@terranthro/shared/styles/tokens.js';
-import { REGION_AVAS, TOPO_LAYER_TYPES } from '../config/topographyConfig';
-import { EARTH_LAYER_TYPES, TERROIR_CLASS_COLORS, earthLegendGroups } from '../config/earthLayersConfig';
+import { REGION_AVAS } from '../config/topographyConfig';
+import { TERROIR_CLASS_COLORS } from '../config/earthLayersConfig';
 import AvaTerroirComposition from '@terranthro/shared/components/AvaTerroirComposition.jsx';
 import AvaTerrain from '@terranthro/shared/components/AvaTerrain.jsx';
-import { VINEYARD_THEMES, NO_DATA_COLOR, vineyardThemeLegend } from '../config/vineyardThemes';
+import { NO_DATA_COLOR } from '../config/vineyardThemes';
 import SearchBar from './SearchBar';
 import { LISTING_FILTER_MODES } from './WVWAMap';
-import { CLIMATE_MAP_LAYERS, VINTAGE_FIRST_YEAR, VINTAGE_LAST_YEAR, climateLegendGroups, isClimateMapLayer, isVintageLayer, CLIMATE_MAP_GROUPS } from '../config/climateMapConfig';
-import LegendFilter from './LegendFilter';
-import TopoRangeControl from './TopoRangeControl';
-import { TOPO_CLASSES, topoLegendGroups } from '../config/topoClasses';
+import { TOPO_CLASSES } from '../config/topoClasses';
 import TerroirDataChips from '@terranthro/shared/components/TerroirDataChips.jsx';
 import SlopeRangeBar from '@terranthro/shared/components/SlopeRangeBar.jsx';
 import AspectCompass, { summariseAspect } from '@terranthro/shared/components/AspectCompass.jsx';
 import TerroirFactRows from './TerroirFactRows';
 import { terroirFactRows } from '../lib/terroirFacts';
 import ClimateVintages from './climate/ClimateVintages';
-import { useVintagePlayback } from './climate/VintageYearControls';
 import { apiJson } from '@terranthro/shared/lib/api.js';
 
 const API_KEY_HEADERS = import.meta.env.VITE_INTERNAL_API_KEY
   ? { 'x-api-key': import.meta.env.VITE_INTERNAL_API_KEY }
   : {};
-import { TERROIR_TERM_IDS, VINTAGE_TERM_IDS, AVA_TERM_IDS, CLIMATE_LAYER_TERM_IDS, TOPO_LAYER_TERM_IDS, EARTH_LAYER_TERM_IDS } from '../config/wineTerms';
+import { TERROIR_TERM_IDS, VINTAGE_TERM_IDS, AVA_TERM_IDS } from '../config/wineTerms';
 import TermHelp from './TermHelp';
 import MapCredits from '@terranthro/shared/components/MapCredits.jsx';
 import Icon from '@terranthro/shared/components/Icon.jsx';
@@ -834,7 +830,6 @@ function WineryDetailView({ listing, selectedVineyards, parcelTopoStats, focused
   );
 }
 
-// ── Data layers section ───────────────────────────────────────────────────
 // ── AvaListView ───────────────────────────────────────────────────────────
 // Every Oregon AVA, grouped under its top-level AVA (Willamette Valley first —
 // it is mapped in the most detail) and indented by nesting depth. Scrolls;
@@ -1129,355 +1124,6 @@ function ParcelBlockView({ parcel, onBack, onVineyardHover, onViewAllVineyards }
   );
 }
 
-// Year scrubber for the vintage map layers: step buttons and a slider
-// (both touch-sized), plus play to sweep through every vintage.
-function VintageYearPicker({ year, onChange }) {
-  const { playing, step, setYear, togglePlay } = useVintagePlayback(year, onChange);
-  const btn = {
-    width: 36, height: 36, borderRadius: 8, border: `1px solid ${border}`, background: parchment,
-    color: ink, cursor: 'pointer', fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  };
-  return (
-    <div style={{ padding: '8px 4px 2px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <button type="button" aria-label="Previous vintage" className="tx-box tx-link" style={btn} onClick={() => step(-1)} disabled={year <= VINTAGE_FIRST_YEAR}><Icon name="chevron-left" /></button>
-        <div style={{ flex: 1, textAlign: 'center' }}>
-          <div style={T.sectionLabel}>Vintage</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: ink, fontVariantNumeric: 'tabular-nums' }}>{year}</div>
-        </div>
-        <button type="button" aria-label="Next vintage" className="tx-box tx-link" style={btn} onClick={() => step(1)} disabled={year >= VINTAGE_LAST_YEAR}><Icon name="chevron-right" /></button>
-        <button
-          type="button"
-          aria-label={playing ? 'Pause' : 'Play through every vintage'}
-          aria-pressed={playing}
-          className={`tx-fill${playing ? ' is-active' : ''}`}
-          style={btn}
-          onClick={togglePlay}
-        >{playing ? <Icon name="pause" /> : <Icon name="play" />}</button>
-      </div>
-      <input
-        type="range" min={VINTAGE_FIRST_YEAR} max={VINTAGE_LAST_YEAR} value={year}
-        aria-label="Vintage year"
-        onChange={(e) => setYear(Number(e.target.value))}
-        style={{ width: '100%', accentColor: interactive, cursor: 'pointer', marginTop: 6, height: 24 }}
-      />
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--type-ui-label-size)', color: muted }}>
-        <span>{VINTAGE_FIRST_YEAR}</span><span>{VINTAGE_LAST_YEAR}</span>
-      </div>
-    </div>
-  );
-}
-
-const TOPO_LAYERS = [
-  { id: 'elevation', label: 'Elevation',   sub: 'Height above sea level' },
-  { id: 'slope',     label: 'Slope',       sub: 'Steepness in degrees' },
-  { id: 'aspect',    label: 'Aspect',      sub: 'Direction slope faces' },
-];
-
-function LayerSection({ activeLayer, onLayerChange, climateYear = VINTAGE_LAST_YEAR, onClimateYearChange, legendSelection = {}, onLegendSelectionChange, topoRanges = {}, onTopoRangeChange, vineyardTheme = 'ownership', onVineyardThemeChange, vineyardThemeValues, vineyardOutline = false, onVineyardOutlineChange }) {
-  const [climateOpen, setClimateOpen] = useState(true);
-  const [topoOpen, setTopoOpen] = useState(true);
-  const [earthOpen, setEarthOpen] = useState(true);
-  const earthConfig = activeLayer ? EARTH_LAYER_TYPES[activeLayer] : null;
-
-  const topoConfig = activeLayer ? TOPO_LAYER_TYPES[activeLayer] : null;
-
-  // Each layer's controls + legend render directly under its own button
-  const climateExtras = (
-    <>
-      {isVintageLayer(activeLayer) && (
-        <VintageYearPicker year={climateYear} onChange={onClimateYearChange} />
-      )}
-
-      {isClimateMapLayer(activeLayer) && (
-        <div style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '10px 12px', background: parchment, marginTop: 4 }}>
-          <div style={{ ...T.sectionLabel, marginBottom: 8 }}>
-            Legend — {isVintageLayer(activeLayer) ? `${climateYear} vs 1991–2020` : CLIMATE_MAP_LAYERS[activeLayer].sub}
-          </div>
-          <LegendFilter
-            groups={climateLegendGroups(activeLayer)}
-            selected={legendSelection[activeLayer]}
-            onChange={(keys) => onLegendSelectionChange?.(activeLayer, keys)}
-          />
-          <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 8 }}>
-            {CLIMATE_MAP_LAYERS[activeLayer].period}. Tap the map for the value there.
-          </div>
-        </div>
-      )}
-    </>
-  );
-  const topoExtras = (
-    <>
-      {/* Custom range + filterable legend for the active topo layer */}
-      {topoConfig && activeLayer && (
-        <div style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '10px 12px', background: parchment, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={T.sectionLabel}>Legend — {topoConfig.label}</div>
-          <TopoRangeControl
-            layerId={activeLayer}
-            range={topoRanges[activeLayer]}
-            onChange={(range) => onTopoRangeChange?.(activeLayer, range)}
-          />
-          <LegendFilter
-            groups={topoLegendGroups(activeLayer)}
-            selected={legendSelection[activeLayer]}
-            onChange={(keys) => onLegendSelectionChange?.(activeLayer, keys)}
-          />
-          <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted }}>
-            DOGAMI lidar, 3 m. Pick bands or set a custom range; everything else fades.
-          </div>
-        </div>
-      )}
-    </>
-  );
-  const earthExtras = (
-    <>
-      {earthConfig && (
-        <div style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '10px 12px', background: parchment, marginTop: 4 }}>
-          <div style={{ ...T.sectionLabel, marginBottom: 8 }}>Legend — {earthConfig.label}</div>
-          <LegendFilter
-            groups={earthLegendGroups(activeLayer)}
-            selected={legendSelection[activeLayer]}
-            onChange={(keys) => onLegendSelectionChange?.(activeLayer, keys)}
-          />
-          <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 8 }}>Click the map for series, texture and formation details.</div>
-        </div>
-      )}
-    </>
-  );
-
-  return (
-    <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 0 }}>
-
-      {/* Colour vineyards by */}
-      <div style={{ borderBottom: `1px solid ${border}` }}>
-        <div style={{ padding: '8px 16px 0' }}>
-          <span style={T.sectionLabel}>Colour vineyards by</span>
-        </div>
-        <div style={{ padding: '6px 12px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <select
-            aria-label="Colour vineyards by"
-            value={vineyardTheme}
-            onChange={(e) => onVineyardThemeChange?.(e.target.value)}
-            className={`tx-box${vineyardTheme === 'ownership' ? '' : ' is-active'}`}
-            style={{
-              width: '100%', padding: '7px 9px', borderRadius: 8, cursor: 'pointer',
-              border: `1.5px solid ${border}`,
-              background: parchment, color: ink, fontFamily: 'var(--font-sans)',
-              fontSize: 'var(--type-mono-size)', fontWeight: 600,
-            }}
-          >
-            {Object.values(VINEYARD_THEMES).map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
-          </select>
-          <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted }}>
-            {VINEYARD_THEMES[vineyardTheme]?.description}
-          </div>
-
-          {/* Filled blocks, or borders only so the data layer underneath shows through */}
-          <div role="group" aria-label="Vineyard style" style={{ display: 'flex', border: `1px solid ${border}`, borderRadius: 8, overflow: 'hidden' }}>
-            {[{ id: false, label: 'Filled' }, { id: true, label: 'Outline only' }].map(({ id, label }) => {
-              const on = vineyardOutline === id;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onVineyardOutlineChange?.(id)}
-                  className={`tx-fill${on ? ' is-active' : ''}`}
-                  style={{
-                    flex: 1, minHeight: 32, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)',
-                    fontSize: 'var(--type-ui-label-size)', fontWeight: 600,
-                    background: parchment, color: ink,
-                  }}
-                >{label}</button>
-              );
-            })}
-          </div>
-
-          {VINEYARD_THEMES[vineyardTheme]?.legend && (() => {
-            const { items, showNoData } = vineyardThemeLegend(vineyardTheme, vineyardThemeValues);
-            return (
-            <div style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '10px 12px', background: parchment }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px 10px' }}>
-                {items.map((item) => (
-                  <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                    <span style={{ width: 11, height: 11, borderRadius: 3, flexShrink: 0, background: item.color }} />
-                    <span style={{ fontSize: 'var(--type-ui-label-size)', color: ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
-                  </div>
-                ))}
-                {showNoData && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                    <span style={{ width: 11, height: 11, borderRadius: 3, flexShrink: 0, background: NO_DATA_COLOR }} />
-                    <span style={{ fontSize: 'var(--type-ui-label-size)', color: muted }}>No data</span>
-                  </div>
-                )}
-              </div>
-            </div>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* Climate */}
-      <div style={{ borderBottom: `1px solid ${border}` }}>
-        <button
-          onClick={() => setClimateOpen(p => !p)}
-          aria-expanded={climateOpen}
-          className={`tx-row${climateOpen ? ' is-active' : ''}`}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '8px 16px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
-        >
-          <span className="tx-title" style={T.sectionLabel}>Climate</span>
-          <Chevron open={climateOpen} />
-        </button>
-
-        {climateOpen && (
-          <div style={{ padding: '0 12px 10px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <TermHelp ids={CLIMATE_LAYER_TERM_IDS} style={{ padding: '0 2px 2px' }} />
-            {CLIMATE_MAP_GROUPS.map(group => [
-              <div key={group.id} style={{ fontSize: 'var(--type-ui-label-size)', color: muted, fontWeight: 650, padding: group.id === CLIMATE_MAP_GROUPS[0].id ? '0 2px' : '6px 2px 0' }}>{group.label}</div>,
-              ...Object.values(CLIMATE_MAP_LAYERS).filter(l => l.group === group.id).map(layer => {
-                const active = activeLayer === layer.id;
-                return (
-                  <Fragment key={layer.id}>
-                    <button
-                      onClick={() => onLayerChange(active ? null : layer.id)}
-                      aria-pressed={active}
-                      className={`tx-box${active ? ' is-active' : ''}`}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        width: '100%', padding: '8px 10px', borderRadius: 8, textAlign: 'left',
-                        border: `1.5px solid ${border}`,
-                        background: active ? interactiveSoft : parchment,
-                        cursor: 'pointer', fontFamily: 'var(--font-sans)',
-                      }}
-                    >
-                      <div>
-                        <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>{layer.label}</div>
-                        <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 1 }}>{layer.sub}</div>
-                      </div>
-                      <div style={{
-                        width: 20, height: 20, borderRadius: '50%', border: `2px solid ${active ? interactive : border}`,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                      }}>
-                        {active && <div style={{ width: 10, height: 10, borderRadius: '50%', background: interactive }} />}
-                      </div>
-                    </button>
-                    {active && climateExtras}
-                  </Fragment>
-                );
-              }),
-            ])}
-
-          </div>
-        )}
-      </div>
-
-      {/* Topography */}
-      <div style={{ borderBottom: `1px solid ${border}` }}>
-        <button
-          onClick={() => setTopoOpen(p => !p)}
-          aria-expanded={topoOpen}
-          className={`tx-row${topoOpen ? ' is-active' : ''}`}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '8px 16px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
-        >
-          <span className="tx-title" style={T.sectionLabel}>Topography</span>
-          <Chevron open={topoOpen} />
-        </button>
-
-        {topoOpen && (
-          <div style={{ padding: '0 12px 10px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <TermHelp ids={TOPO_LAYER_TERM_IDS} style={{ padding: '0 2px 2px' }} />
-            {TOPO_LAYERS.map(layer => {
-              const active = activeLayer === layer.id;
-              return (
-                <Fragment key={layer.id}>
-                  <button
-                    onClick={() => onLayerChange(active ? null : layer.id)}
-                    aria-pressed={active}
-                    className={`tx-box${active ? ' is-active' : ''}`}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      width: '100%', padding: '8px 10px', borderRadius: 8, textAlign: 'left',
-                      border: `1.5px solid ${border}`,
-                      background: active ? interactiveSoft : parchment,
-                      cursor: 'pointer', fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    <div>
-                      <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>{layer.label}</div>
-                      <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 1 }}>{layer.sub}</div>
-                    </div>
-                    <div style={{
-                      width: 20, height: 20, borderRadius: '50%', border: `2px solid ${active ? interactive : border}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                    }}>
-                      {active && <div style={{ width: 10, height: 10, borderRadius: '50%', background: interactive }} />}
-                    </div>
-                  </button>
-                  {active && topoExtras}
-                </Fragment>
-              );
-            })}
-
-          </div>
-        )}
-      </div>
-
-      {/* Soils & Geology */}
-      <div style={{ borderBottom: `1px solid ${border}` }}>
-        <button
-          onClick={() => setEarthOpen(p => !p)}
-          aria-expanded={earthOpen}
-          className={`tx-row${earthOpen ? ' is-active' : ''}`}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '8px 16px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
-        >
-          <span className="tx-title" style={T.sectionLabel}>Soils &amp; Geology</span>
-          <Chevron open={earthOpen} />
-        </button>
-
-        {earthOpen && (
-          <div style={{ padding: '0 12px 10px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <TermHelp ids={EARTH_LAYER_TERM_IDS} style={{ padding: '0 2px 2px' }} />
-            {Object.values(EARTH_LAYER_TYPES).map(layer => {
-              const active = activeLayer === layer.id;
-              return (
-                <Fragment key={layer.id}>
-                  <button
-                    onClick={() => onLayerChange(active ? null : layer.id)}
-                    aria-pressed={active}
-                    className={`tx-box${active ? ' is-active' : ''}`}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      width: '100%', padding: '8px 10px', borderRadius: 8, textAlign: 'left',
-                      border: `1.5px solid ${border}`,
-                      background: active ? interactiveSoft : parchment,
-                      cursor: 'pointer', fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    <div>
-                      <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>{layer.label}</div>
-                      <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 1 }}>{layer.description} · {layer.attribution}</div>
-                    </div>
-                    <div style={{
-                      width: 20, height: 20, borderRadius: '50%', border: `2px solid ${active ? interactive : border}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                    }}>
-                      {active && <div style={{ width: 10, height: 10, borderRadius: '50%', background: interactive }} />}
-                    </div>
-                  </button>
-                  {active && earthExtras}
-                </Fragment>
-              );
-            })}
-
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── Wineries section ──────────────────────────────────────────────────────
 function WineriesSection({ listings, listingFilterMode, onListingFilterModeChange, vineyardRecidSet, insideIds, selectedAva, onListingClick, onListingHover, vineyardFilterResult }) {
   const ava = selectedAva ? REGION_AVAS.find(a => a.slug === selectedAva) : null;
@@ -1719,16 +1365,6 @@ export default function ExplorerSidebar({
   onMonthChange,
   climateYear,
   onClimateYearChange,
-  legendSelection,
-  onLegendSelectionChange,
-  topoRanges,
-  onTopoRangeChange,
-  topoStats,
-  vineyardTheme,
-  vineyardOutline,
-  onVineyardOutlineChange,
-  onVineyardThemeChange,
-  vineyardThemeValues,
   listingFilterMode,
   onListingFilterModeChange,
   selectedVineyards,
@@ -1750,7 +1386,7 @@ export default function ExplorerSidebar({
   filterActiveCount = 0,
   vineyardFilterResult = null,
 }) {
-  const [sections, setSections] = useState({ layers: false, about: false });
+  const [sections, setSections] = useState({ about: false });
 
   // Live mapped-vineyard-acres per AVA + valley total (GET /api/avas/acres).
   // Fetched once; feeds the overview tile, the About blurb, and each AVA's
@@ -2211,56 +1847,6 @@ export default function ExplorerSidebar({
               <Icon name="chevron-right" size={14} />
             </button>
 
-            {/* Enhanced: Data Layers nav row */}
-            <button
-              // Phones have one Layers panel (over the map); this row opens it too
-              onClick={() => (isMobile ? onLayersOpenChange?.(true) : toggleSection('layers'))}
-              aria-expanded={isMobile ? layersOpen : sections.layers}
-              className={`tx-row${sections.layers && !isMobile ? ' is-active' : ''}`}
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                width: '100%', padding: '13px 16px', background: 'none', border: 'none',
-                borderBottom: `1px solid ${border}`, cursor: 'pointer', fontFamily: 'var(--font-sans)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-                  background: UI.electric08, border: `1px solid ${UI.electric15}`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={UI.electric75} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                </div>
-                <div style={{ textAlign: 'left' }}>
-                  <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>Data Layers</div>
-                  <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>Climate, terrain, soils &amp; bedrock</div>
-                </div>
-              </div>
-              {isMobile
-                ? <Icon name="chevron-right" size={14} />
-                : <Chevron open={sections.layers} size={13} />}
-            </button>
-            {sections.layers && !isMobile && (
-              <div style={{ borderBottom: `1px solid ${border}` }}>
-                <LayerSection
-                  activeLayer={activeLayer}
-                  onLayerChange={onLayerChange}
-                  climateYear={climateYear}
-                  onClimateYearChange={onClimateYearChange}
-                  legendSelection={legendSelection}
-                  onLegendSelectionChange={onLegendSelectionChange}
-                  topoRanges={topoRanges}
-                  onTopoRangeChange={onTopoRangeChange}
-                  topoStats={topoStats}
-                  vineyardTheme={vineyardTheme}
-                  onVineyardThemeChange={onVineyardThemeChange}
-                  vineyardOutline={vineyardOutline}
-                  onVineyardOutlineChange={onVineyardOutlineChange}
-                  vineyardThemeValues={vineyardThemeValues}
-                />
-              </div>
-            )}
-
             {/* About accordion */}
             <div>
               <button
@@ -2281,8 +1867,8 @@ export default function ExplorerSidebar({
                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--type-display-italic-size)',
                   }}><Icon name="info" size={17} /></div>
                   <div style={{ textAlign: 'left' }}>
-                    <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>{isMobile ? 'About' : 'About & Legend'}</div>
-                    <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>{isMobile ? 'What’s mapped and data sources' : 'Data sources & map key'}</div>
+                    <div className="tx-title" style={{ fontSize: 'var(--type-mono-size)', fontWeight: 600, color: ink }}>About</div>
+                    <div style={{ fontSize: 'var(--type-ui-label-size)', color: muted, marginTop: 2 }}>What’s mapped and data sources</div>
                   </div>
                 </div>
                 <Chevron open={sections.about} size={13} />

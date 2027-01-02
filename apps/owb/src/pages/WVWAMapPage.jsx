@@ -365,18 +365,8 @@ export default function WVWAMapPage() {
             onMonthChange={setCurrentMonth}
             climateYear={climateYear}
             onClimateYearChange={setClimateYear}
-            legendSelection={legendSelection}
-            onLegendSelectionChange={setLayerSelection}
-            topoRanges={topoRanges}
-            onTopoRangeChange={setTopoRange}
-            topoStats={topoStats}
             listingFilterMode={listingFilterMode}
             onListingFilterModeChange={setListingFilterMode}
-            vineyardTheme={vineyardTheme}
-            onVineyardThemeChange={setVineyardTheme}
-            vineyardThemeValues={vineyardThemeValues}
-            vineyardOutline={vineyardOutline}
-            onVineyardOutlineChange={setVineyardOutline}
             selectedVineyards={selectedVineyards}
             parcelTopoStats={parcelTopoStats}
             focusedVineyard={focusedVineyard}
@@ -438,8 +428,8 @@ export default function WVWAMapPage() {
             filtersActive={vineyardFilters.isActive}
             vineyardScope={vineyardScope}
           />
-          {/* On-map key: what's showing, plus the quick switches. Shares every
-              piece of state with the sidebar's Data Layers section. */}
+          {/* Layers button, legend bar and panel: the only place layers and
+              vineyard colours are changed. */}
           {!isIntro && mapReady && (
             <MapKey
               isMobile={isMobile}

@@ -76,7 +76,7 @@ export const VINEYARD_THEME_IDS = Object.keys(VINEYARD_THEMES);
 export const isVineyardTheme = (id) => id && id !== 'ownership' && VINEYARD_THEME_IDS.includes(id);
 
 /**
- * Legend rows for a theme, shared by the sidebar and the on-map key.
+ * Legend rows for a theme, for the on-map key.
  * Categorical legends list only the classes present in view (`values` comes
  * from WVWAMap's onVineyardThemeValuesChange); range legends (elevation,
  * slope) always show every band. Returns { items, showNoData }.
